@@ -16,7 +16,7 @@ const capital = (s: string) => s[0].toUpperCase() + s.slice(1);
 
 export function Stats() {
   return (
-    <NeedsLibrary title="Your stats">
+    <NeedsLibrary title="Your stats" above={<StatsTabs />}>
       <Body />
     </NeedsLibrary>
   );

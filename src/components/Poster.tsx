@@ -12,7 +12,8 @@ import { posterSrc, type FilmMeta, type FilmRef } from "@/lib/types";
 export function Poster({
   film,
   meta: known,
-  sizes = "(min-width: 768px) 180px, 31vw",
+  // A touch under the real 31vw, so 3x phones take the 342px file and not one twice the weight.
+  sizes = "(min-width: 768px) 180px, 26vw",
   eager = false,
   className = "",
 }: {
@@ -63,6 +64,7 @@ export function PosterCard({
   note,
   status = false,
   sizes,
+  eager,
 }: {
   film: FilmRef;
   meta?: FilmMeta | null;
@@ -70,6 +72,7 @@ export function PosterCard({
   /** Mark films already seen or on the watchlist. */
   status?: boolean;
   sizes?: string;
+  eager?: boolean;
 }) {
   const { open } = useFilmSheet();
   const { index } = useLibrary();
@@ -77,7 +80,7 @@ export function PosterCard({
   return (
     <button type="button" onClick={() => open(film, meta)} className="group flex w-full flex-col justify-start text-left" style={{ containerType: "inline-size" }}>
       <div className="relative w-full transition-transform duration-200 group-active:scale-[0.97] md:group-hover:-translate-y-1">
-        <Poster film={film} meta={meta} sizes={sizes} />
+        <Poster film={film} meta={meta} sizes={sizes} eager={eager} />
         {known && (known.seen || known.watchlist) && (
           <span className="absolute bottom-1.5 left-1.5 inline-flex items-center gap-1 rounded bg-velvet-950/90 px-1.5 py-1 text-xs font-medium">
             {known.seen ? <Eye className="h-3.5 w-3.5" aria-hidden /> : <Bookmark className="h-3.5 w-3.5" aria-hidden />}

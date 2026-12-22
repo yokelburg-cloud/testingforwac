@@ -22,7 +22,7 @@ const TABS = [
 
 function Logo() {
   return (
-    <Link href="/" className="flex min-h-11 items-center gap-2.5" aria-label={`${APP_NAME}, home`}>
+    <Link href="/" className="flex min-h-11 shrink-0 items-center gap-2.5" aria-label={`${APP_NAME}, home`}>
       <svg viewBox="0 0 92 48" className="h-6 w-auto -rotate-6" aria-hidden>
         <path fill="#ffb9c4" d="M0 0h92v14a10 10 0 0 0 0 20v14H0V34a10 10 0 0 0 0-20z" />
         <path stroke="#7d0f22" strokeWidth="4" strokeDasharray="6 6" d="M64 2v44" />
@@ -49,7 +49,7 @@ export function Nav() {
                 key={t.href}
                 href={t.href}
                 aria-current={active(t) ? "page" : undefined}
-                className={`flex min-h-11 items-center gap-2 rounded-md px-4 font-medium transition-colors ${
+                className={`flex min-h-11 items-center gap-2 rounded-md px-3 font-medium transition-colors lg:px-4 ${
                   active(t) ? "bg-velvet-700 text-screen" : "text-dust hover:text-screen"
                 }`}
               >

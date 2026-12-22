@@ -64,7 +64,7 @@ export function Wheel() {
                 {Array.from({ length: LOOPS }, () => films)
                   .flat()
                   .map((f, i) => (
-                    <Poster key={i} film={f} meta={f.meta} eager={i < 8} sizes="180px" className="w-[7.5rem] shrink-0 !rounded-sm sm:w-44" />
+                    <Poster key={i} film={f} meta={f.meta} eager={i < 5} sizes="(min-width: 640px) 180px, 110px" className="w-[7.5rem] shrink-0 !rounded-sm sm:w-44" />
                   ))}
               </div>
             </div>

@@ -61,6 +61,7 @@ export default function FilmSheetBody({
 
   useEffect(() => {
     const dialog = ref.current!;
+    const opener = document.activeElement as HTMLElement | null;
     dialog.showModal();
     // Stop the page behind from scrolling, without it jumping sideways.
     const gap = window.innerWidth - document.documentElement.clientWidth;
@@ -69,6 +70,8 @@ export default function FilmSheetBody({
     return () => {
       document.documentElement.style.overflow = "";
       document.body.style.paddingRight = "";
+      // Put keyboard users back on the film they opened.
+      if (opener?.isConnected) opener.focus({ preventScroll: true });
     };
   }, []);
 

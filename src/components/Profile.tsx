@@ -20,7 +20,7 @@ const nf = (n: number) => n.toLocaleString("en-GB");
 
 export function Profile() {
   return (
-    <NeedsLibrary title="You">
+    <NeedsLibrary title="You" above={<YouTabs />}>
       <Body />
     </NeedsLibrary>
   );
@@ -93,9 +93,9 @@ function Body() {
           <section>
             <h2 className="h2 mb-5">Lately</h2>
             <div className="scroll-row -mx-4 scroll-pl-4 px-4 sm:-mx-6 sm:scroll-pl-6 sm:px-6">
-              {s.recentWatches.slice(0, 14).map((f) => (
+              {s.recentWatches.slice(0, 14).map((f, i) => (
                 <div key={f.slug + f.watched_date} className="w-28 md:w-36">
-                  <PosterCard film={f} note={f.rating ? `${f.rating} stars` : "Not rated"} sizes="144px" />
+                  <PosterCard film={f} note={f.rating ? `${f.rating} stars` : "Not rated"} eager={i < 4} sizes="(min-width: 768px) 144px, 108px" />
                 </div>
               ))}
             </div>
@@ -110,7 +110,7 @@ function Body() {
             <div className="scroll-row -mx-4 scroll-pl-4 px-4 sm:-mx-6 sm:scroll-pl-6 sm:px-6">
               {s.topRated.map((f) => (
                 <div key={f.slug} className="w-28 md:w-36">
-                  <PosterCard film={f} note={`${f.rating} stars`} sizes="144px" />
+                  <PosterCard film={f} note={`${f.rating} stars`} sizes="(min-width: 768px) 144px, 108px" />
                 </div>
               ))}
             </div>

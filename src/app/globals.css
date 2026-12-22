@@ -12,6 +12,15 @@
   body {
     @apply min-h-dvh;
   }
+  /* Keeps the footer below the first screen, so it can't jump as films arrive. */
+  #main {
+    min-height: calc(100svh - 3.5rem);
+  }
+  @media (min-width: 768px) {
+    #main {
+      min-height: calc(100svh - 4rem);
+    }
+  }
   h1,
   h2,
   h3 {
@@ -138,9 +147,17 @@
 }
 @media (min-width: 768px) {
   .still {
-    width: min(100% - var(--drape) * 1.5, 77.5rem);
+    /* Soft sides too, wider on big monitors, where the picture stops short of the curtains. */
+    --edge: clamp(4%, (100vw - 120rem) * 0.3, 16%);
+    width: min(100% - var(--drape) * 1.5, 100rem);
     aspect-ratio: 2 / 1;
     max-height: 58dvh;
+    -webkit-mask: linear-gradient(#000 58%, transparent 98%),
+      linear-gradient(90deg, transparent, #000 var(--edge), #000 calc(100% - var(--edge)), transparent);
+    -webkit-mask-composite: source-in;
+    mask: linear-gradient(#000 58%, transparent 98%),
+      linear-gradient(90deg, transparent, #000 var(--edge), #000 calc(100% - var(--edge)), transparent);
+    mask-composite: intersect;
   }
 }
 .still-blank {

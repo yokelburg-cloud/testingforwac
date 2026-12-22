@@ -24,7 +24,7 @@ function span(mins: number): string {
 
 export function Wrapped() {
   return (
-    <NeedsLibrary title="Your year in film">
+    <NeedsLibrary title="Your year in film" above={<StatsTabs />}>
       <Body />
     </NeedsLibrary>
   );

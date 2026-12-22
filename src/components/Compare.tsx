@@ -14,7 +14,7 @@ const MAX = 3;
 
 export function Compare() {
   return (
-    <NeedsLibrary title="Watch together">
+    <NeedsLibrary title="Watch together" above={<YouTabs />}>
       <Body />
     </NeedsLibrary>
   );

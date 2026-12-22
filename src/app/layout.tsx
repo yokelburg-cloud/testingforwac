@@ -4,6 +4,7 @@ import { Instrument_Sans, League_Gothic } from "next/font/google";
 import { FilmSheetProvider } from "@/components/FilmSheet";
 import { Footer } from "@/components/Footer";
 import { Nav } from "@/components/Nav";
+import { EARLY_SCRIPT, HERO_KEY } from "@/lib/hero";
 import { LibraryProvider } from "@/lib/library";
 import { APP_DESCRIPTION, APP_NAME } from "@/lib/site";
 
@@ -38,9 +39,7 @@ export const viewport: Viewport = {
  * the right page shows first, and starts loading tonight's picture early.
  */
 const BOOT = `try{var d=document,l=localStorage;if(l.getItem("ln-has-library")){d.documentElement.dataset.library="yes";
-var h=JSON.parse(l.getItem("ln-hero")||"null");if(h&&h.day===new Date().toDateString()&&location.pathname==="/"){
-var k=d.createElement("link");k.rel="preload";k.as="image";k.fetchPriority="high";var b="https://image.tmdb.org/t/p/";
-k.imageSrcset=b+"w780"+h.path+" 780w, "+b+"w1280"+h.path+" 1280w";k.imageSizes="(min-width: 768px) 90vw, 60vw";d.head.appendChild(k)}}
+var h=JSON.parse(l.getItem("${HERO_KEY}")||"null");if(h&&h.day===new Date().toDateString()&&location.pathname==="/"){${EARLY_SCRIPT}}}
 if(!sessionStorage.getItem("ln-curtain")){sessionStorage.setItem("ln-curtain","1");d.documentElement.dataset.curtain="yes"}}catch(e){}`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

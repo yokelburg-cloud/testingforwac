@@ -162,6 +162,11 @@ export function letterboxdUrl(title: string, uri?: string | null, tmdbId?: numbe
   return `https://letterboxd.com/search/films/${encodeURIComponent(title)}/`;
 }
 
+export interface Listings {
+  nowPlaying: CinemaFilm[];
+  upcoming: CinemaFilm[];
+}
+
 export const posterSrc = (path: string, size: "w185" | "w342" | "w500" = "w342") =>
   `https://image.tmdb.org/t/p/${size}${path}`;
 export const stillSrc = (path: string, size: "w780" | "w1280" = "w1280") =>

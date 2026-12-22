@@ -9,12 +9,8 @@ import { CinemaTabs } from "@/components/StatsTabs";
 import { ErrorNote } from "@/components/ui";
 import { useLibrary } from "@/lib/library";
 import { normTitle } from "@/lib/slug";
-import { posterSrc, type CinemaFilm } from "@/lib/types";
+import { posterSrc, type CinemaFilm, type Listings } from "@/lib/types";
 
-interface Listings {
-  nowPlaying: CinemaFilm[];
-  upcoming: CinemaFilm[];
-}
 let cached: Listings | null = null;
 
 const iso = (y: number, m: number, d: number) => `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
@@ -22,14 +18,14 @@ const when = (s: string) => new Date(`${s}T12:00:00`).toLocaleDateString("en-GB"
 const whenLong = (s: string) => new Date(`${s}T12:00:00`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
 
 /** What's on in UK cinemas now, and what's coming. */
-export function Coming() {
-  const { films } = useLibrary();
-  const [data, setData] = useState<Listings | null>(cached);
+export function Coming({ built }: { built: Listings | null }) {
+  const { films, status } = useLibrary();
+  const [data, setData] = useState<Listings | null>(built ?? cached);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    if (cached) return;
+    if (built || cached) return;
     let live = true;
     setError(null);
     fetch("/api/upcoming")
@@ -43,7 +39,7 @@ export function Coming() {
     return () => {
       live = false;
     };
-  }, [attempt]);
+  }, [attempt, built]);
 
   // Upcoming films often have no year on a watchlist, so match on the title too.
   const wanted = useMemo(() => {
@@ -83,13 +79,16 @@ export function Coming() {
             <h2 className="h2 mb-5">Out now</h2>
             <PosterGrid>
               {data ? (
-                data.nowPlaying.slice(0, 12).map((f) => <PosterCard key={f.slug} film={f} meta={f.meta} note={`Since ${when(f.date)}`} status />)
+                data.nowPlaying.slice(0, 12).map((f, i) => (
+                  <PosterCard key={f.slug} film={f} meta={f.meta} note={`Since ${when(f.date)}`} eager={i < 6} status />
+                ))
               ) : (
                 <PosterSkeletons count={12} />
               )}
             </PosterGrid>
           </section>
-          {data && data.upcoming.length > 0 && <Calendar films={data.upcoming} wanted={wanted} today={today} />}
+          {/* Marks today, which only the visitor's own clock knows. */}
+          {status !== "loading" && data && data.upcoming.length > 0 && <Calendar films={data.upcoming} wanted={wanted} today={today} />}
         </div>
       )}
     </div>

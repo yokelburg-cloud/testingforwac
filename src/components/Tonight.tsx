@@ -13,15 +13,15 @@ import { postJson, useDiscover, useRanked, useTaste } from "@/lib/engine";
 import { DEFAULT_FILTERS, ERA_OPTIONS, LANGUAGE_OPTIONS, minutes, MOOD_OPTIONS, RUNTIME_OPTIONS } from "@/lib/filters";
 import { GENRE_NAMES } from "@/lib/genres";
 import { buzz } from "@/lib/haptics";
+import { EARLY_WORDS, FACTS_CLASS, HERO_KEY, titleClass, WHY_CLASS, type SavedHero } from "@/lib/hero";
 import { useLibrary } from "@/lib/library";
 import { metaOf, seedMeta, useMeta, usePendingLookups } from "@/lib/meta";
 import { setTonight, useTonight } from "@/lib/tonight";
 import type { Candidate, RuntimeCap, TonightFilters } from "@/lib/types";
 
-const HERO_KEY = "ln-hero";
 const clock = (ms: number) => new Date(ms).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 
-function savedHero(): { day: string; slug: string } | null {
+function savedHero(): SavedHero | null {
   try {
     const h = JSON.parse(localStorage.getItem(HERO_KEY) ?? "null");
     return h?.day === new Date().toDateString() ? h : null;
@@ -77,8 +77,11 @@ export function Tonight() {
   const { status } = useLibrary();
   if (status !== "ready") {
     return (
-      <Auditorium loading curtain>
-        <div className="min-h-[22rem] md:min-h-[17rem]" aria-hidden />
+      <Auditorium loading curtain early>
+        {/* Filled before paint with today's pick. The space on the right is where the buttons go. */}
+        <div className="min-h-[22rem] lg:min-h-[17rem] lg:pr-[24rem]">
+          <div id={EARLY_WORDS} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: "" }} />
+        </div>
       </Auditorium>
     );
   }
@@ -122,12 +125,6 @@ function Picker() {
   useEffect(() => {
     if (pick && (choice?.key !== key || choice.slug !== pick.slug)) setChoice({ key, slug: pick.slug });
   }, [pick, choice, key]);
-  useEffect(() => {
-    if (!pick || !isDefault) return;
-    try {
-      localStorage.setItem(HERO_KEY, JSON.stringify({ day: new Date().toDateString(), slug: pick.slug, path: meta?.backdrop ?? null }));
-    } catch {}
-  }, [pick, meta, isDefault]);
 
   const next = () => {
     if (!pick) return;
@@ -154,9 +151,20 @@ function Picker() {
 
   const set = (patch: Partial<TonightFilters>) => setFilters((f) => ({ ...f, ...patch }));
   const genres = (meta?.genres ?? []).slice(0, 2).map((g) => GENRE_NAMES[g]).filter(Boolean);
-  const facts = pick
-    ? [pick.year, meta?.runtime ? minutes(meta.runtime) : null, genres.join(", ") || null, meta?.runtime ? `ends ${clock(Date.now() + meta.runtime * 60_000)}` : null].filter(Boolean)
-    : [];
+  const mins = meta?.runtime ?? null;
+  const basics = pick ? [pick.year?.toString(), mins ? minutes(mins) : null, genres.join(", ")].filter((f): f is string => Boolean(f)) : [];
+  const facts = mins ? [...basics, `ends ${clock(Date.now() + mins * 60_000)}`] : basics;
+  const why = pick?.reasons.slice(0, 2).join(" ") ?? "";
+
+  // Remember today's pick for the first paint of the next visit.
+  const hero = pick && isDefault ? { slug: pick.slug, path: meta?.backdrop ?? null, title: pick.title, facts: basics, mins, why } : null;
+  const heroJson = hero && JSON.stringify({ day: new Date().toDateString(), ...hero } satisfies SavedHero);
+  useEffect(() => {
+    if (!heroJson) return;
+    try {
+      localStorage.setItem(HERO_KEY, heroJson);
+    } catch {}
+  }, [heroJson]);
   const checking = !pick && pending > 0;
 
   return (
@@ -170,31 +178,26 @@ function Picker() {
         )}
 
         {pick ? (
-          <div className="md:flex md:items-end md:justify-between md:gap-10">
+          <div className="lg:flex lg:items-end lg:justify-between lg:gap-10">
             <div aria-live="polite" className="min-w-0">
-              <h1
-                data-hero-title
-                className={`leading-[0.9] [text-shadow:0_2px_22px_rgb(26_4_9/0.75)] ${
-                  pick.title.length > 28 ? "text-[clamp(2.5rem,7vw,5rem)]" : "text-[clamp(3.25rem,10vw,7rem)]"
-                }`}
-              >
+              <h1 data-hero-title className={titleClass(pick.title)}>
                 {pick.title}
               </h1>
-              <p className="mt-2 font-medium">{facts.join(" · ")}</p>
-              <p className="mt-1.5 max-w-[34rem] text-dust">{pick.reasons.slice(0, 2).join(" ")}</p>
+              <p className={FACTS_CLASS}>{facts.join(" · ")}</p>
+              <p className={WHY_CLASS}>{why}</p>
             </div>
-            <div className="mt-5 flex flex-wrap items-center gap-3 md:mt-0 md:shrink-0">
-              <button type="button" className="btn-ticket grow md:grow-0" onClick={watch}>
+            <div className="mt-5 flex flex-wrap items-center gap-3 lg:mt-0 lg:shrink-0">
+              <button type="button" className="btn-ticket grow lg:grow-0" onClick={watch}>
                 Watch this
               </button>
-              <button type="button" className="btn-quiet grow md:grow-0" onClick={next} disabled={fitting.length < 2}>
+              <button type="button" className="btn-quiet grow lg:grow-0" onClick={next} disabled={fitting.length < 2}>
                 Next film
               </button>
-              <button type="button" className="btn-text mr-4 md:mr-0 md:px-2" onClick={() => open(pick, meta)}>
+              <button type="button" className="btn-text mr-4 lg:mr-0 lg:px-2" onClick={() => open(pick, meta)}>
                 Details
               </button>
               {passed.length > 0 && (
-                <button type="button" className="btn-text md:px-2" onClick={back}>
+                <button type="button" className="btn-text lg:px-2" onClick={back}>
                   Back
                 </button>
               )}
@@ -525,7 +528,7 @@ function NewToYou({ filters }: { filters: TonightFilters }) {
           ) : (
             found.films.slice(0, 18).map((f) => (
               <div key={f.slug} className="w-32 md:w-40">
-                <PosterCard film={f} meta={f.meta} note={f.reasons[0] ?? f.year} sizes="160px" />
+                <PosterCard film={f} meta={f.meta} note={f.reasons[0] ?? f.year} sizes="(min-width: 768px) 160px, 112px" />
               </div>
             ))
           )}

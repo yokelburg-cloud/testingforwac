@@ -92,16 +92,20 @@ export function GameShell({
   compact?: boolean;
   children: React.ReactNode;
 }) {
+  const back = (
+    <Link href="/play" className="btn-text mb-3 !text-dust">
+      <ArrowLeft className="h-4 w-4" aria-hidden /> All games
+    </Link>
+  );
+  const lede = <p className={`lede mt-2.5 ${compact ? "hidden sm:block" : ""}`}>{blurb}</p>;
   return (
-    <NeedsLibrary title={title}>
+    <NeedsLibrary title={title} above={back} lede={lede} className="!pt-4 md:!pt-8">
       <div className="page !pt-4 md:!pt-8">
-        <Link href="/play" className="btn-text mb-3 !text-dust">
-          <ArrowLeft className="h-4 w-4" aria-hidden /> All games
-        </Link>
+        {back}
         <div className="mb-7 flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div>
             <h1 className="h1">{title}</h1>
-            <p className={`lede mt-2.5 ${compact ? "hidden sm:block" : ""}`}>{blurb}</p>
+            {lede}
           </div>
           <div className="flex min-w-0 flex-col gap-3 lg:items-end">
             {source && onSource && <Segmented label="Pick from" value={source} onChange={onSource} options={SOURCES} />}
