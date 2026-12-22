@@ -1,6 +1,7 @@
 // Shared domain types for Letterboxd Night.
 
 export type Mood =
+  | "any"
   | "comedy"
   | "date"
   | "thriller"
@@ -27,63 +28,99 @@ export type Era =
   | "pre1970";
 export type EntryType = "diary" | "watched" | "rating" | "watchlist" | "rss";
 
-export interface Profile {
-  id: string;
-  user_id: string | null;
-  letterboxd_username: string;
-  rss_url: string;
-  is_guest: boolean;
-  avatar_url: string | null;
-  created_at: string;
-  updated_at: string;
-  last_synced_at: string | null;
-}
-
+/** One line of a library: a diary entry, a rating, a watchlist item. */
 export interface FilmRow {
-  id: string;
-  profile_id: string;
+  /** Stable key built from title + year, so every import source agrees. */
   film_slug: string;
   title: string;
   year: number | null;
   rating: number | null;
+  /** When it was watched. Null when Letterboxd doesn't know. */
   watched_date: string | null;
+  /** When it was added to Letterboxd (watchlist age, bulk-marked films). */
+  added: string | null;
   entry_type: EntryType;
   source: "csv" | "rss";
   review: string | null;
-  created_at: string;
-  updated_at: string;
+  /** The film's own Letterboxd page. */
+  uri: string | null;
 }
 
-export interface Preferences {
-  profile_id: string;
-  default_mood: Mood;
-  default_intensity: Intensity;
-  default_runtime_cap: RuntimeCap;
-  allow_rewatches: boolean;
-  language_pref: LanguagePref;
+export interface FilmRef {
+  slug: string;
+  title: string;
+  year: number | null;
+}
+
+/** What TMDB knows about a film. Cached on the device once looked up. */
+export interface FilmMeta {
+  id: number;
+  poster: string | null;
+  backdrop: string | null;
+  genres: number[];
+  language: string | null;
+  vote: number | null;
+  runtime: number | null;
 }
 
 export interface TonightFilters {
   mood: Mood;
-  intensity: Intensity;
   runtimeCap: RuntimeCap;
   language: LanguagePref;
   era: Era;
   allowRewatches: boolean;
 }
 
-export interface Pick {
-  title: string;
-  year: number | null;
-  slug: string;
-  why: string;
+/** A film the app can suggest, whether it's in the library or new. */
+export interface Candidate extends FilmRef {
+  score: number;
+  /** Short sentences explaining the pick, strongest first. */
+  reasons: string[];
+  seen: boolean;
+  /** True when it isn't in the library at all. */
   discovery?: boolean;
+  uri?: string | null;
+  meta?: FilmMeta;
 }
 
-export interface RecommendResponse {
-  picks: Pick[];
-  source: "ai" | "deterministic";
-  followUp?: string;
+export interface Provider {
+  id: number;
+  name: string;
+  logo: string;
+}
+
+/** Everything the film page shows. */
+export interface FilmDetails {
+  meta: FilmMeta;
+  title: string;
+  year: number | null;
+  tagline: string | null;
+  overview: string | null;
+  genres: string[];
+  certificate: string | null;
+  directors: { id: number; name: string }[];
+  cast: { id: number; name: string; role: string | null; photo: string | null }[];
+  trailer: { key: string; name: string } | null;
+  watch: { link: string | null; stream: Provider[]; rent: Provider[] };
+}
+
+export interface PersonSummary {
+  id: number;
+  name: string;
+  photo: string | null;
+  role: string | null;
+  knownFor: string[];
+}
+
+export interface PersonFilm extends FilmRef {
+  role: string | null;
+  meta: FilmMeta;
+}
+
+export interface CinemaFilm extends FilmRef {
+  /** Release date, YYYY-MM-DD. */
+  date: string;
+  meta: FilmMeta;
 }
 
 export interface TasteSnapshot {
@@ -92,32 +129,40 @@ export interface TasteSnapshot {
   averageRating: number | null;
   topDecades: { decade: string; count: number }[];
   topRated: { title: string; year: number | null; slug: string; rating: number }[];
-  recentWatches: { title: string; year: number | null; slug: string; watched_date: string | null }[];
+  recentWatches: {
+    title: string;
+    year: number | null;
+    slug: string;
+    watched_date: string | null;
+    rating: number | null;
+  }[];
   mostWatchedYear: { year: number; count: number } | null;
   watchlistCount: number;
 }
 
 export interface ImportSummary {
-  filesFound: string[];
+  username: string | null;
   diaryEntries: number;
   ratings: number;
   watched: number;
   watchlist: number;
   reviews: number;
-  totalUpserted: number;
 }
 
-export const LETTERBOXD_FILM_URL = (slug: string) => `https://letterboxd.com/film/${slug}/`;
-export const LETTERBOXD_SEARCH_URL = (title: string) =>
-  `https://letterboxd.com/search/films/${encodeURIComponent(title)}/`;
-export const LETTERBOXD_RSS_URL = (username: string) =>
-  `https://letterboxd.com/${encodeURIComponent(username)}/rss/`;
 export const STREMIO_SEARCH_URL = (title: string) =>
   `https://web.stremio.com/#/search?search=${encodeURIComponent(title)}`;
 
 /**
- * Discovery picks come from the curated catalog, where exact Letterboxd
- * slugs aren't known — link through search so it never 404s.
+ * A link that always lands on the right film: the address from the export when
+ * there is one, then Letterboxd's own TMDB redirect, then a search.
  */
-export const letterboxdUrl = (item: { slug: string; title: string; discovery?: boolean }) =>
-  item.discovery ? LETTERBOXD_SEARCH_URL(item.title) : LETTERBOXD_FILM_URL(item.slug);
+export function letterboxdUrl(title: string, uri?: string | null, tmdbId?: number | null): string {
+  if (uri) return uri;
+  if (tmdbId) return `https://letterboxd.com/tmdb/${tmdbId}/`;
+  return `https://letterboxd.com/search/films/${encodeURIComponent(title)}/`;
+}
+
+export const posterSrc = (path: string, size: "w185" | "w342" | "w500" = "w342") =>
+  `https://image.tmdb.org/t/p/${size}${path}`;
+export const stillSrc = (path: string, size: "w780" | "w1280" = "w1280") =>
+  `https://image.tmdb.org/t/p/${size}${path}`;

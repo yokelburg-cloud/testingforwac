@@ -1,4 +1,6 @@
 import { CATALOG } from "@/lib/catalog";
+import { GENRE_NAMES } from "@/lib/genres";
+import type { MetaOf } from "@/lib/recommend";
 import type { FilmRow, Mood, TasteSnapshot } from "@/lib/types";
 
 export interface BuffProfile {
@@ -11,8 +13,7 @@ export interface BuffProfile {
 }
 
 /**
- * The "Letterboxd build" analyzer — levels, archetypes, tier grades and a
- * roast, computed deterministically from the user's own library.
+ * A light-hearted read of what someone's library says about them.
  */
 export function movieBuffProfile(films: FilmRow[]): BuffProfile {
   // Your build describes a library, not a viewing log: a film rewatched five
@@ -54,7 +55,7 @@ export function movieBuffProfile(films: FilmRow[]): BuffProfile {
     .length;
 
   // Mood signals: match library titles against the tagged catalog. Sparse
-  // but honest — only kicks in with enough matches to mean something.
+  // but honest, only kicks in with enough matches to mean something.
   const norm = (t: string) => t.toLowerCase().replace(/[^a-z0-9]/g, "");
   const ownedTitles = new Set(watched.map((f) => norm(f.title)));
   const moodCounts = new Map<Mood, number>();
@@ -75,166 +76,58 @@ export function movieBuffProfile(films: FilmRow[]): BuffProfile {
     : total < 450 ? 6 : total < 650 ? 7 : total < 900 ? 8 : total < 1200 ? 9 : 10;
   const level = Math.min(10, volumeLevel + (spread >= 6 ? 1 : 0));
 
-  const grade = (base: "S" | "A" | "B" | "C" | "F"): BuffProfile["tier"] => base;
+  const share = (n: number) => `${Math.round(n * 100)}%`;
+  const build = (title: string, tier: BuffProfile["tier"], roast: string, strengths: string[], weaknesses: string[]): BuffProfile => ({
+    level, title, tier, roast, strengths, weaknesses,
+  });
 
-  if (total < 30) {
-    return {
-      level,
-      title: "Fresh Install",
-      tier: grade("C"),
-      roast: `Only ${total} films logged — you're still in the tutorial. Every build starts somewhere, but right now you're picking fights with film bros using starter gear.`,
-      strengths: ["Nowhere to go but up", "No pretentious debt"],
-      weaknesses: ["Extremely low film-history stat", "Vulnerable to literally every reference"],
-    };
-  }
-  if (preOld >= 0.35) {
-    return {
-      level,
-      title: "The Old Head",
-      tier: grade(level >= 7 ? "S" : "A"),
-      roast: `${Math.round(preOld * 100)}% of your library is pre-1980. You've dumped nearly every point into the film-history stat — devastating in cinephile duels, but hand you the remote at a party and the room empties.`,
-      strengths: ["Massive film-history damage", "Immune to pretentious attacks", "Criterion aura"],
-      weaknesses: ["Weak to 'is it in colour?'", "Low general-audience compatibility"],
-    };
-  }
-  if (avg !== null && avg <= 2.9 && ratings.length > 50) {
-    return {
-      level,
-      title: "The Hater",
-      tier: grade("B"),
-      roast: `A ${avg.toFixed(2)}★ average across ${ratings.length} ratings. You've min-maxed contrarian damage — nothing is ever good enough, and honestly, that's a build. Respect.`,
-      strengths: ["Devastating takedown criticals", "Unshakeable standards"],
-      weaknesses: ["Cannot experience joy", "-5 to movie-night invitations"],
-    };
-  }
-  if (avg !== null && avg >= 4.2 && ratings.length > 50) {
-    return {
-      level,
-      title: "The Enjoyer",
-      tier: grade("B"),
-      roast: `A ${avg.toFixed(2)}★ average — everything's a banger in your world. You've speced fully into the enjoyment stat and left crit-thinking at level 1. Genuinely the happiest build in the meta.`,
-      strengths: ["Maximum joy uptime", "Immune to disappointment"],
-      weaknesses: ["Ratings carry zero information", "Film snobs farm you for XP"],
-    };
-  }
-  if (moodsKnown && moodShare("horror") >= 0.25) {
-    return {
-      level,
-      title: "The Edgelord",
-      tier: grade("B"),
-      roast: `A quarter of your recognisable library is horror. You've min-maxed the disturbing-content stat — about as edgy as you can get without people thinking you're a weirdo. The Babadook walked so you could run.`,
-      strengths: ["High disturbing-content resistance", "Halloween season MVP"],
-      weaknesses: ["Weak against the easily spooked", "Date-night deployment is a gamble"],
-    };
-  }
-  if (moodsKnown && moodShare("action") >= 0.3 && pct(1980, 2000) >= 0.3) {
-    return {
-      level,
-      title: "The Dad Movie Build",
-      tier: grade("A"),
-      roast: `Heavy action loadout with a strong 80s-90s base. The dad movie build has always been one of the most overpowered strategies in the game — it doesn't matter who you are, this gets the job done in almost every situation.`,
-      strengths: ["Works on literally any audience", "Explosion-based crowd control"],
-      weaknesses: ["Film snobs farm you at long range", "Emotional-depth slot left empty"],
-    };
-  }
-  if (moodsKnown && moodShare("romance", "date") >= 0.3) {
-    return {
-      level,
-      title: "The Hopeless Romantic",
-      tier: grade("A"),
-      roast: `Nearly a third of your recognisable picks are romance-coded. You've built entirely around heart damage — devastating on date night, and honestly one of the most underrated builds in the meta. Mother is mothering.`,
-      strengths: ["Date-night ultimate always charged", "+5 emotional intelligence aura"],
-      weaknesses: ["Cynics resist your main attack", "Cries at trailers"],
-    };
-  }
-  if (moodsKnown && moodShare("feelgood") >= 0.35) {
-    return {
-      level,
-      title: "Childhood Nostalgia Build",
-      tier: grade("C"),
-      roast: `You've dumped a huge chunk of your points into the comfort-watch stat. It's the ultimate defensive build — immune to pretension, unbeatable with nieces and nephews — but step into a serious film lobby and you're fighting with a Paddington plushie.`,
-      strengths: ["Immune to pretentious attacks", "Maximum cosiness uptime"],
-      weaknesses: ["Limited endgame content", "'Have you seen anything sad?' hits critical"],
-    };
-  }
-  if (pct(1960, 1990) >= 0.45) {
-    return {
-      level,
-      title: "Boomer Nostalgia",
-      tier: grade("C"),
-      roast: `Almost half your library lives between the 60s and the 80s. You're one of the strongest nostalgia players in the game — but you've dumped everything into one era stat and it shows. Zero versatility, maximum vibes.`,
-      strengths: ["Legendary-era item collection", "Unbeatable at pub quiz decades rounds"],
-      weaknesses: ["Anything post-2000 is off the map", "One-stat wonder"],
-    };
-  }
-  if (moodsKnown && moodShare("classic", "mindbender") >= 0.35 && avg !== null && avg >= 3.2 && avg <= 4.1) {
-    return {
-      level,
-      title: "The Arthouse Nerd",
-      tier: grade(level >= 6 ? "S" : "A"),
-      roast: `A well-judged blend of canon classics and mind-benders, rated with actual discernment. This is the arthouse-nerd hybrid build — strong across the board, and so well-rounded it's almost unfair.`,
-      strengths: ["High film-history AND modern coverage", "Deflects snob attacks with ease"],
-      weaknesses: ["Occasionally unbearable at parties", "Long answer to 'seen anything good?'"],
-    };
-  }
-  if (watchlistCount > total) {
-    return {
-      level,
-      title: "The Dreamer",
-      tier: grade("C"),
-      roast: `${watchlistCount} on the watchlist versus ${total} actually watched. You're hoarding legendary items you never equip. The backlog isn't a personality — press play.`,
-      strengths: ["Elite taste in intentions", "Infinite potential energy"],
-      weaknesses: ["Watchlist-to-action conversion near zero", "Analysis paralysis debuff"],
-    };
-  }
-  if (modern >= 0.65) {
-    return {
-      level,
-      title: "The Hype Beast",
-      tier: grade(level >= 6 ? "A" : "B"),
-      roast: `${Math.round(modern * 100)}% of your library is from the 2010s onward. You're farming the new-release meta hard — great trend awareness, but your film-history tree is completely unspent.`,
-      strengths: ["Always current", "High opening-weekend energy"],
-      weaknesses: ["Anything pre-2000 is uncharted map", "Vulnerable to 'have you seen the original?'"],
-    };
-  }
-  if (reviews >= 20) {
-    return {
-      level,
-      title: "The Essayist",
-      tier: grade("A"),
-      roast: `${reviews} written reviews. You don't just watch films, you file reports on them. A high-effort support class — the group chat's designated critic.`,
-      strengths: ["Articulate takedowns", "+3 to post-film discussions"],
-      weaknesses: ["Cannot 'just enjoy it'", "Long cooldown between hot takes"],
-    };
-  }
-  if (nineties >= 0.3) {
-    return {
-      level,
-      title: "The Film Bro",
-      tier: grade("B"),
-      roast: `${Math.round(nineties * 100)}% of your library lives in the 1990s. The old reliable film bro build — quotable, crowd-pleasing, and yes, we know your top four probably has a Tarantino in it.`,
-      strengths: ["High crowd-pleaser damage", "Quotable-dialogue buff always active"],
-      weaknesses: ["Predictable loadout", "Weak to subtitle-based attacks"],
-    };
-  }
-  if (spread >= 7) {
-    return {
-      level,
-      title: "The Renaissance Watcher",
-      tier: grade(level >= 7 ? "S" : "A"),
-      roast: `Meaningful watch counts across ${spread} decades. A genuinely rare all-rounder build — no glaring weaknesses, dangerous in any movie-night lobby. This is what an endgame library looks like.`,
-      strengths: ["No coverage gaps", "Adapts to any audience", "Resistant to snob AND casual attacks"],
-      weaknesses: ["Jack of all decades", "Takes forever to pick a favourite"],
-    };
-  }
-  return {
-    level,
-    title: "The Balanced Build",
-    tier: grade(level >= 6 ? "A" : "B"),
-    roast: `A solid, well-rounded library with no extreme stat dumps. You can hang in most film conversations and survive most movie nights — the dependable mid-meta build everyone underrates.`,
-    strengths: ["Few exploitable weaknesses", "Reliable pick quality"],
-    weaknesses: ["No signature move", "Occasionally out-flexed by specialists"],
-  };
+  if (total < 30)
+    return build("Fresh Install", "C", `Only ${total} films logged. You're still in the tutorial, and picking fights with film bros in starter gear.`,
+      ["Nowhere to go but up", "Still finds everything surprising"], ["Misses most references", "Easily talked into sequels"]);
+  if (preOld >= 0.35)
+    return build("The Old Head", level >= 7 ? "S" : "A", `${share(preOld)} of your library is from before 1980. You'd win any argument about film history. Hand you the remote at a party, though, and the room empties.`,
+      ["Knows who shot it", "Can't be out-snobbed"], ["\"Is it in colour?\"", "Hard to please on a Friday"]);
+  if (avg !== null && avg <= 2.9 && ratings.length > 50)
+    return build("The Hater", "B", `An average of ${avg.toFixed(2)} stars across ${ratings.length} ratings. Nothing is ever good enough. Honestly, respect.`,
+      ["Devastating takedowns", "Standards that never slip"], ["Joy", "Being invited back"]);
+  if (avg !== null && avg >= 4.2 && ratings.length > 50)
+    return build("The Enjoyer", "B", `An average of ${avg.toFixed(2)} stars. Everything's a banger in your world, and you may be the happiest person on Letterboxd.`,
+      ["Never disappointed", "Great company at the cinema"], ["Ratings that mean nothing", "Recommends everything"]);
+  if (moodsKnown && moodShare("horror") >= 0.25)
+    return build("The Edgelord", "B", "A quarter of the films I recognise in your library are horrors. You've stopped flinching, and people have started to notice.",
+      ["Doesn't look away", "Sorted for Halloween"], ["Date nights are a gamble", "Nobody else will watch it"]);
+  if (moodsKnown && moodShare("action") >= 0.3 && pct(1980, 2000) >= 0.3)
+    return build("The Dad Movie Build", "A", "Heavy on action, built on the 80s and 90s. The dad movie collection works on anyone, in any room, at any time of day.",
+      ["Pleases literally any crowd", "Knows a good explosion"], ["Asleep by the third act", "Has opinions about stunts"]);
+  if (moodsKnown && moodShare("romance", "date") >= 0.3)
+    return build("The Hopeless Romantic", "A", "Nearly a third of your films are about people falling for each other. You know how it ends every time, and you cry anyway.",
+      ["Unbeatable on date night", "In touch with your feelings"], ["Cynics", "Trailers with strings on them"]);
+  if (moodsKnown && moodShare("feelgood") >= 0.35)
+    return build("The Comfort Watcher", "C", "A huge chunk of your library is there to make you feel better. Brilliant with nieces and nephews. Less so in a room full of film students armed with nothing but Paddington.",
+      ["Pretentiousness bounces off", "Always cosy"], ["\"Seen anything sad lately?\"", "Endings that don't resolve"]);
+  if (pct(1960, 1990) >= 0.45)
+    return build("Boomer Nostalgia", "C", "Almost half your library sits between the 60s and the 80s. You found your era, moved in and stopped answering the door.",
+      ["Deadly in a pub quiz", "Owns the soundtrack"], ["Anything after 2000", "\"They don't make them like that\""]);
+  if (moodsKnown && moodShare("classic", "mindbender") >= 0.35 && avg !== null && avg >= 3.2 && avg <= 4.1)
+    return build("The Arthouse Nerd", level >= 6 ? "S" : "A", "Proper classics, a lot of mind-benders, and ratings that show some actual judgement. It's almost annoying how well rounded this is.",
+      ["Strong on old and new", "Can take on any snob"], ["Hard work at parties", "The long answer to a short question"]);
+  if (watchlistCount > total)
+    return build("The Dreamer", "C", `${watchlistCount} films on the watchlist, ${total} actually watched. A backlog isn't a personality. Press play.`,
+      ["Excellent taste in intentions", "Never short of ideas"], ["Finishing things", "Choosing things"]);
+  if (modern >= 0.65)
+    return build("The Hype Beast", level >= 6 ? "A" : "B", `${share(modern)} of your library is from 2010 onwards. You're there on opening night, every time. The rest of film history is still waiting for a call.`,
+      ["Always up to date", "Big opening-weekend energy"], ["Anything before 2000", "\"Have you seen the original?\""]);
+  if (reviews >= 20)
+    return build("The Essayist", "A", `${reviews} written reviews. You don't watch films so much as file reports on them, and the group chat is better for it.`,
+      ["Articulate takedowns", "Good for the walk home"], ["Just enjoying it", "Brevity"]);
+  if (nineties >= 0.3)
+    return build("The Film Bro", "B", `${share(nineties)} of your library is from the 1990s. Quotable, dependable, and yes, everyone knows there's a Tarantino in your top four.`,
+      ["Can quote all of it", "Knows what works"], ["Predictable", "Subtitles"]);
+  if (spread >= 7)
+    return build("The Renaissance Watcher", level >= 7 ? "S" : "A", `Real numbers across ${spread} different decades. There isn't a gap to poke at, which must be exhausting for everyone else.`,
+      ["No blind spots", "Fits in with any crowd"], ["Picking a favourite", "Being brief"]);
+  return build("The All-Rounder", level >= 6 ? "A" : "B", "A solid, sensible library with nothing taken to extremes. You can hold your own in most conversations and survive most movie nights.",
+    ["Few weak spots", "Reliably good picks"], ["No signature move", "Out-flexed by specialists"]);
 }
 
 /** Longest run of consecutive days with at least one watch. */
@@ -252,16 +145,12 @@ export function longestStreak(dates: string[]): number {
   return best;
 }
 
-/** Compute the taste snapshot on the fly from stored film rows. */
 /**
  * Collapse rows that describe the same viewing.
  *
- * The films table is keyed on (profile, slug, date, entry_type), so one watch
- * can legitimately land twice — once from the export ZIP as 'diary' and again
- * from the RSS sync as 'rss'. Same film on the same day is one viewing, so
- * anything counting watches (month charts, heatmaps, averages) has to dedupe
- * first or it silently double-counts. Rewatches on different dates survive,
- * which is correct.
+ * One watch can land twice, once from the export ZIP and again from the public
+ * feed. Same film on the same day is one viewing, so anything counting watches
+ * dedupes first. Rewatches on different dates survive.
  */
 export function uniqueViewings(films: FilmRow[]): FilmRow[] {
   const byViewing = new Map<string, FilmRow>();
@@ -333,7 +222,7 @@ export function computeSnapshot(films: FilmRow[]): TasteSnapshot {
     .filter((f) => f.watched_date)
     .sort((a, b) => (b.watched_date! < a.watched_date! ? -1 : 1))
     .slice(0, 20)
-    .map((f) => ({ title: f.title, year: f.year, slug: f.film_slug, watched_date: f.watched_date }));
+    .map((f) => ({ title: f.title, year: f.year, slug: f.film_slug, watched_date: f.watched_date, rating: f.rating }));
 
   // Averaged over distinct films, not rows: otherwise a film you rewatched
   // three times pulls the average three times as hard, and the number stops
@@ -356,4 +245,157 @@ export function computeSnapshot(films: FilmRow[]): TasteSnapshot {
       : null,
     watchlistCount: new Set(watchlist.map((f) => f.film_slug)).size,
   };
+}
+
+
+const isoDay = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+export interface ChartData {
+  /** Weeks of seven days, Monday first. Days still to come are left out. */
+  weeks: { date: string; titles: string[] }[][];
+  watchDays: number;
+  streak: number;
+  /** Ten counts, half a star to five stars. */
+  ratings: number[];
+  decades: { decade: number; count: number }[];
+  /** Average rating by genre, highest first. */
+  genres: { id: number; name: string; average: number; count: number }[];
+  average: number | null;
+}
+
+export function chartData(films: FilmRow[], metaOf: MetaOf): ChartData {
+  const watched = uniqueViewings(films.filter((f) => f.entry_type !== "watchlist"));
+  const byDay = new Map<string, string[]>();
+  for (const f of watched) if (f.watched_date) byDay.set(f.watched_date, [...(byDay.get(f.watched_date) ?? []), f.title]);
+
+  const today = new Date();
+  today.setHours(12, 0, 0, 0);
+  const day = new Date(today);
+  day.setDate(today.getDate() - 7 * 25 - ((today.getDay() + 6) % 7));
+  const weeks: ChartData["weeks"] = [];
+  for (let i = 0; day <= today; i++, day.setDate(day.getDate() + 1)) {
+    if (i % 7 === 0) weeks.push([]);
+    weeks.at(-1)!.push({ date: isoDay(day), titles: byDay.get(isoDay(day)) ?? [] });
+  }
+
+  const best = bestRatingBySlug(watched);
+  const ratings = Array.from({ length: 10 }, () => 0);
+  for (const r of best.values()) ratings[Math.min(9, Math.max(0, Math.round(r * 2) - 1))]++;
+
+  const perDecade = new Map<number, Set<string>>();
+  for (const f of watched) {
+    if (!f.year) continue;
+    const d = Math.floor(f.year / 10) * 10;
+    perDecade.set(d, (perDecade.get(d) ?? new Set()).add(f.film_slug));
+  }
+  const known = [...perDecade.keys()];
+  const decades: ChartData["decades"] = [];
+  // Keep empty decades in, so the gap shows.
+  if (known.length) for (let d = Math.min(...known); d <= Math.max(...known); d += 10) decades.push({ decade: d, count: perDecade.get(d)?.size ?? 0 });
+
+  const byGenre = new Map<number, { sum: number; n: number }>();
+  for (const [slug, r] of best)
+    for (const g of metaOf(slug)?.genres ?? []) {
+      const t = byGenre.get(g) ?? { sum: 0, n: 0 };
+      byGenre.set(g, { sum: t.sum + r, n: t.n + 1 });
+    }
+  const all = [...best.values()];
+  return {
+    weeks,
+    watchDays: weeks.flat().filter((d) => d.titles.length > 0).length,
+    streak: longestStreak(watched.flatMap((f) => f.watched_date ?? [])),
+    ratings,
+    decades,
+    genres: [...byGenre]
+      .filter(([id, { n }]) => n >= 8 && GENRE_NAMES[id])
+      .map(([id, { sum, n }]) => ({ id, name: GENRE_NAMES[id], average: sum / n, count: n }))
+      .sort((a, b) => b.average - a.average),
+    average: all.length ? all.reduce((s, r) => s + r, 0) / all.length : null,
+  };
+}
+
+export interface YearReview {
+  year: number;
+  films: number;
+  viewings: number;
+  months: number[];
+  average: number | null;
+  topDecade: number | null;
+  best: FilmRow[];
+  first: FilmRow | null;
+  last: FilmRow | null;
+  streak: number;
+  perWeek: number;
+  minutes: number;
+  /** How many films we know the running time of. */
+  timed: number;
+}
+
+/** Years with at least one dated film, newest first. */
+export const yearsLogged = (films: FilmRow[]) =>
+  [...new Set(films.flatMap((f) => (f.entry_type !== "watchlist" && f.watched_date ? [Number(f.watched_date.slice(0, 4))] : [])))].sort((a, b) => b - a);
+
+export function yearInReview(films: FilmRow[], year: number, metaOf: MetaOf): YearReview {
+  const rows = uniqueViewings(films.filter((f) => f.entry_type !== "watchlist" && f.watched_date?.startsWith(String(year)))).sort((a, b) =>
+    a.watched_date! < b.watched_date! ? -1 : 1
+  );
+  const months = Array.from({ length: 12 }, () => 0);
+  const decades = new Map<number, number>();
+  const unique = new Map<string, FilmRow>();
+  for (const f of rows) {
+    months[Number(f.watched_date!.slice(5, 7)) - 1]++;
+    const known = unique.get(f.film_slug);
+    if (!known || (f.rating ?? 0) > (known.rating ?? 0)) unique.set(f.film_slug, f);
+  }
+  for (const f of unique.values()) if (f.year) decades.set(Math.floor(f.year / 10) * 10, (decades.get(Math.floor(f.year / 10) * 10) ?? 0) + 1);
+
+  const ratings = [...bestRatingBySlug(rows).values()];
+  const times = rows.map((f) => metaOf(f.film_slug)?.runtime).filter((r): r is number => Boolean(r));
+  const total = times.reduce((s, t) => s + t, 0);
+  const typical = times.length ? total / times.length : 108;
+  const now = new Date();
+  const weeks = year === now.getFullYear() ? Math.max(1, (now.getTime() - new Date(year, 0, 1).getTime()) / 604_800_000) : 52.2;
+  return {
+    year,
+    films: unique.size,
+    viewings: rows.length,
+    months,
+    average: ratings.length ? ratings.reduce((s, r) => s + r, 0) / ratings.length : null,
+    topDecade: [...decades].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null,
+    best: [...unique.values()].filter((f) => f.rating !== null).sort((a, b) => b.rating! - a.rating!).slice(0, 6),
+    first: rows[0] ?? null,
+    last: rows.at(-1) ?? null,
+    streak: longestStreak(rows.map((f) => f.watched_date!)),
+    perWeek: rows.length / weeks,
+    minutes: Math.round(total + (rows.length - times.length) * typical),
+    timed: times.length,
+  };
+}
+
+export interface Badge {
+  label: string;
+  desc: string;
+  have: number;
+  need: number;
+}
+
+export function badges(films: FilmRow[]): Badge[] {
+  const s = computeSnapshot(films);
+  const watched = films.filter((f) => f.entry_type !== "watchlist");
+  const decades = new Set(watched.flatMap((f) => (f.year ? [Math.floor(f.year / 10)] : []))).size;
+  const reviews = new Set(films.filter((f) => f.review).map((f) => f.film_slug)).size;
+  const streak = longestStreak(watched.flatMap((f) => f.watched_date ?? []));
+  return [
+    { label: "First Steps", desc: "Log your first film", have: s.totalFilms, need: 1 },
+    { label: "Century Club", desc: "Watch 100 films", have: s.totalFilms, need: 100 },
+    { label: "Cinephile", desc: "Watch 250 films", have: s.totalFilms, need: 250 },
+    { label: "Obsessed", desc: "Watch 500 films", have: s.totalFilms, need: 500 },
+    { label: "The Archivist", desc: "Watch 1,000 films", have: s.totalFilms, need: 1000 },
+    { label: "The Critic", desc: "Rate 100 films", have: s.totalRated, need: 100 },
+    { label: "Time Traveller", desc: "Watch films from 7 decades", have: decades, need: 7 },
+    { label: "Wordsmith", desc: "Write 10 reviews", have: reviews, need: 10 },
+    { label: "The Dreamer", desc: "Put 50 films on your watchlist", have: s.watchlistCount, need: 50 },
+    { label: "On a Roll", desc: "Watch a film 7 days running", have: streak, need: 7 },
+  ];
 }

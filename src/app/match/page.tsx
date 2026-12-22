@@ -1,21 +1,9 @@
-import { redirect } from "next/navigation";
+import type { Metadata } from "next";
 
-import { MatchClient } from "@/components/MatchClient";
-import { createClient } from "@/lib/supabase/server";
+import { Match } from "@/components/games/Match";
 
-export default async function MatchPage() {
-  const supabase = createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/");
+export const metadata: Metadata = { title: "Movie Match" };
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("id")
-    .eq("user_id", user.id)
-    .maybeSingle();
-  if (!profile) redirect("/setup");
-
-  return <MatchClient />;
+export default function Page() {
+  return <Match />;
 }

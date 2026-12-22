@@ -1,21 +1,9 @@
-import { redirect } from "next/navigation";
+import type { Metadata } from "next";
 
-import { ComingClient } from "@/components/ComingClient";
-import { createClient } from "@/lib/supabase/server";
+import { Coming } from "@/components/Coming";
 
-export default async function ComingPage() {
-  const supabase = createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/");
+export const metadata: Metadata = { title: "In cinemas" };
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("id")
-    .eq("user_id", user.id)
-    .maybeSingle();
-  if (!profile) redirect("/setup");
-
-  return <ComingClient />;
+export default function Page() {
+  return <Coming />;
 }

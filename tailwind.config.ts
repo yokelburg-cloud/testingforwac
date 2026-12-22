@@ -5,19 +5,23 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        night: {
-          950: "#0d1117",
-          900: "#141a22",
-          800: "#1c2530",
-          700: "#2a3644",
-          400: "#8899aa",
-        },
-        accent: {
-          DEFAULT: "#00c030",
-          orange: "#ff8000",
-          blue: "#40bcf4",
-        },
+        velvet: { 950: "#1a0409", 900: "#26070f", 800: "#360c17", 700: "#4d1322", 600: "#6b1a2e", 500: "#8d2a41" },
+        curtain: { DEFAULT: "#b3162f", deep: "#7d0f22", lit: "#d8264a" },
+        ticket: { DEFAULT: "#ffb9c4", deep: "#f593a4", ink: "#2b0710" },
+        screen: "#fff1ec",
+        dust: "#dcb0b1",
       },
+      fontFamily: {
+        display: ["var(--font-display)", "Impact", "sans-serif"],
+        sans: ["var(--font-body)", "system-ui", "sans-serif"],
+      },
+      fontSize: {
+        // Nothing in the app is set smaller than this.
+        xs: ["0.8125rem", "1.15rem"],
+        sm: ["0.9375rem", "1.4rem"],
+      },
+      maxWidth: { page: "77.5rem" },
+      screens: { xs: "420px" },
     },
   },
   plugins: [],

@@ -1,55 +1,108 @@
 "use client";
 
+import { Bookmark, Eye } from "lucide-react";
 import { useState } from "react";
 
-interface Props {
-  title: string;
-  year: number | null;
-  url: string | null | undefined; // undefined = still loading, null = none found
-  className?: string;
+import { useFilmSheet } from "@/components/FilmSheet";
+import { useLibrary } from "@/lib/library";
+import { useMeta } from "@/lib/meta";
+import { posterSrc, type FilmMeta, type FilmRef } from "@/lib/types";
+
+/** A film's poster. Looks its own picture up, and draws a title card if there isn't one. */
+export function Poster({
+  film,
+  meta: known,
+  sizes = "(min-width: 768px) 180px, 31vw",
+  eager = false,
+  className = "",
+}: {
+  film: FilmRef;
+  meta?: FilmMeta | null;
   sizes?: string;
-}
-
-/**
- * Film poster with a designed typographic fallback — never a broken image.
- * Shimmers while resolving, fades in softly once the image arrives.
- */
-export function Poster({ title, year, url, className = "" }: Props) {
+  eager?: boolean;
+  className?: string;
+}) {
+  const meta = useMeta(film, known);
   const [failed, setFailed] = useState(false);
-  const [loaded, setLoaded] = useState(false);
-  const showImage = url && !failed;
-
+  const path = failed ? null : meta?.poster;
   return (
-    <div
-      className={`relative aspect-[2/3] w-full overflow-hidden rounded-lg bg-night-800 ${className}`}
-    >
-      {(url === undefined || (showImage && !loaded)) && (
-        <div className="absolute inset-0 animate-pulse bg-gradient-to-br from-night-800 via-night-700 to-night-800" />
-      )}
-      {showImage ? (
+    <div className={`relative aspect-[2/3] overflow-hidden rounded-md bg-velvet-800 ${className}`}>
+      {path ? (
+        // TMDB already serves these at set sizes from a CDN, so an image proxy
+        // would only add a hop.
         // eslint-disable-next-line @next/next/no-img-element
         <img
-          src={url}
-          alt={`${title} poster`}
-          className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-500 ${
-            loaded ? "opacity-100" : "opacity-0"
-          }`}
-          loading="lazy"
+          src={posterSrc(path)}
+          srcSet={`${posterSrc(path, "w185")} 185w, ${posterSrc(path, "w342")} 342w, ${posterSrc(path, "w500")} 500w`}
+          sizes={sizes}
+          width={342}
+          height={513}
+          alt=""
+          loading={eager ? "eager" : "lazy"}
           decoding="async"
-          onLoad={() => setLoaded(true)}
+          draggable={false}
           onError={() => setFailed(true)}
+          className="h-full w-full object-cover"
         />
+      ) : meta === undefined && !failed ? (
+        <div className="skeleton h-full w-full" />
       ) : (
-        url !== undefined && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-br from-night-800 to-night-700 p-3 text-center">
-            <span className="mb-2 h-1 w-8 rounded-full bg-accent" />
-            <span className="text-sm font-black uppercase leading-tight tracking-wide text-slate-200">
-              {title}
-            </span>
-            {year && <span className="mt-1.5 text-xs font-medium text-night-400">{year}</span>}
-          </div>
-        )
+        <div className="flex h-full flex-col justify-between bg-screen p-[9%] text-ticket-ink">
+          <span className="line-clamp-5 break-words font-display text-[clamp(1.1rem,15cqw,2.4rem)] leading-[0.95]">{film.title}</span>
+          <span className="text-xs font-medium">{film.year}</span>
+        </div>
       )}
     </div>
   );
 }
+
+/** A tappable poster with its title below. Opens the film's page. */
+export function PosterCard({
+  film,
+  meta,
+  note,
+  status = false,
+  sizes,
+}: {
+  film: FilmRef;
+  meta?: FilmMeta | null;
+  note?: React.ReactNode;
+  /** Mark films already seen or on the watchlist. */
+  status?: boolean;
+  sizes?: string;
+}) {
+  const { open } = useFilmSheet();
+  const { index } = useLibrary();
+  const known = status ? index.get(film.slug) : undefined;
+  return (
+    <button type="button" onClick={() => open(film, meta)} className="group flex w-full flex-col justify-start text-left" style={{ containerType: "inline-size" }}>
+      <div className="relative w-full transition-transform duration-200 group-active:scale-[0.97] md:group-hover:-translate-y-1">
+        <Poster film={film} meta={meta} sizes={sizes} />
+        {known && (known.seen || known.watchlist) && (
+          <span className="absolute bottom-1.5 left-1.5 inline-flex items-center gap-1 rounded bg-velvet-950/90 px-1.5 py-1 text-xs font-medium">
+            {known.seen ? <Eye className="h-3.5 w-3.5" aria-hidden /> : <Bookmark className="h-3.5 w-3.5" aria-hidden />}
+            {known.seen ? "Seen" : "Listed"}
+          </span>
+        )}
+      </div>
+      <span className="mt-2 line-clamp-2 text-sm font-medium leading-tight">{film.title}</span>
+      <span className="mt-0.5 block text-xs text-dust">{note ?? film.year ?? "Year unknown"}</span>
+    </button>
+  );
+}
+
+export function PosterGrid({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="grid grid-cols-3 gap-x-2.5 gap-y-5 sm:grid-cols-4 sm:gap-x-4 md:grid-cols-5 lg:grid-cols-6 lg:gap-y-7">{children}</div>
+  );
+}
+
+export function PosterSkeletons({ count = 6 }: { count?: number }) {
+  return Array.from({ length: count }, (_, i) => (
+    <div key={i} aria-hidden>
+      <div className="skeleton aspect-[2/3] rounded-md" />
+      <div className="skeleton mt-2 h-4 w-4/5 rounded" />
+    </div>
+  ));
+}
+

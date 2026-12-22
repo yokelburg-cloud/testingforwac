@@ -1,21 +1,9 @@
-import { redirect } from "next/navigation";
+import type { Metadata } from "next";
 
-import { SlotsClient } from "@/components/SlotsClient";
-import { createClient } from "@/lib/supabase/server";
+import { Slots } from "@/components/games/Slots";
 
-export default async function SlotsPage() {
-  const supabase = createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/");
+export const metadata: Metadata = { title: "Lucky Slots" };
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("id")
-    .eq("user_id", user.id)
-    .maybeSingle();
-  if (!profile) redirect("/setup");
-
-  return <SlotsClient />;
+export default function Page() {
+  return <Slots />;
 }

@@ -1,13 +1,9 @@
-import { redirect } from "next/navigation";
+import type { Metadata } from "next";
 
-import { CoinClient } from "@/components/CoinClient";
-import { createClient } from "@/lib/supabase/server";
+import { Coin } from "@/components/games/Coin";
 
-export default async function CoinPage() {
-  const supabase = createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/");
-  return <CoinClient />;
+export const metadata: Metadata = { title: "Coin Flip" };
+
+export default function Page() {
+  return <Coin />;
 }

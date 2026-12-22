@@ -1,21 +1,9 @@
-import { redirect } from "next/navigation";
+import type { Metadata } from "next";
 
-import { FaceOffClient } from "@/components/FaceOffClient";
-import { createClient } from "@/lib/supabase/server";
+import { FinalCut } from "@/components/games/FinalCut";
 
-export default async function FaceOffPage() {
-  const supabase = createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/");
+export const metadata: Metadata = { title: "Final Cut" };
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("id")
-    .eq("user_id", user.id)
-    .maybeSingle();
-  if (!profile) redirect("/setup");
-
-  return <FaceOffClient />;
+export default function Page() {
+  return <FinalCut />;
 }

@@ -4,205 +4,333 @@
 
 @layer base {
   html {
-    @apply bg-night-950 text-slate-200 antialiased;
-    scroll-behavior: smooth;
+    @apply bg-velvet-950 font-sans text-base text-screen antialiased;
+    color-scheme: dark;
+    -webkit-text-size-adjust: 100%;
+    scrollbar-color: #6b1a2e #1a0409;
   }
   body {
-    @apply min-h-screen;
+    @apply min-h-dvh;
   }
-  /* Clear the mobile bottom tab bar. */
-  @media (max-width: 767px) {
-    main {
-      padding-bottom: 5.5rem;
-    }
+  h1,
+  h2,
+  h3 {
+    @apply font-display font-normal;
+    letter-spacing: 0.01em;
+    text-wrap: balance;
   }
-  /* Respect motion-sensitivity preferences. */
-  @media (prefers-reduced-motion: reduce) {
-    *,
-    *::before,
-    *::after {
-      animation-duration: 0.01ms !important;
-      animation-iteration-count: 1 !important;
-      transition-duration: 0.01ms !important;
-      scroll-behavior: auto !important;
-    }
+  p {
+    text-wrap: pretty;
   }
-}
-
-@keyframes confetti-fall {
-  0% {
-    transform: translateY(-5vh) rotate(0deg);
-    opacity: 1;
+  button,
+  a,
+  select,
+  label,
+  summary {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
   }
-  100% {
-    transform: translateY(105vh) rotate(720deg);
-    opacity: 0;
+  :focus-visible {
+    outline: 3px solid #fff1ec;
+    outline-offset: 3px;
+    border-radius: 4px;
   }
-}
-
-.confetti-piece {
-  position: absolute;
-  top: -12px;
-  border-radius: 1px;
-  animation-name: confetti-fall;
-  animation-timing-function: ease-in;
-  animation-fill-mode: both;
-}
-
-@keyframes reel-jitter {
-  0%,
-  100% {
-    transform: translateY(0);
+  ::selection {
+    background: #ffb9c4;
+    color: #2b0710;
   }
-  25% {
-    transform: translateY(-2px);
+  dialog {
+    color: inherit;
   }
-  75% {
-    transform: translateY(2px);
-  }
-}
-
-@keyframes fade-up {
-  from {
-    opacity: 0;
-    transform: translateY(14px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-@keyframes pop-in {
-  0% {
-    opacity: 0;
-    transform: scale(0.88);
-  }
-  60% {
-    transform: scale(1.03);
-  }
-  100% {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
-@keyframes overlay-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes glow-pulse {
-  0%,
-  100% {
-    box-shadow: 0 0 30px rgba(0, 192, 48, 0.25);
-  }
-  50% {
-    box-shadow: 0 0 60px rgba(0, 192, 48, 0.5);
-  }
-}
-
-/* Opacity-only so sticky headers and fixed overlays are unaffected. */
-@keyframes page-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes sheet-in {
-  from {
-    opacity: 0;
-    transform: translateY(48px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-@keyframes drawer-in {
-  from {
-    transform: translateX(-100%) rotateY(-12deg);
-    opacity: 0.5;
-  }
-  to {
-    transform: none;
-    opacity: 1;
-  }
-}
-
-@keyframes float-3d {
-  0%,
-  100% {
-    transform: rotateX(1.5deg) translateY(0);
-  }
-  50% {
-    transform: rotateX(-1.5deg) translateY(-7px);
-  }
-}
-
-@layer utilities {
-  .animate-page-in {
-    animation: page-in 0.35s ease-out both;
-  }
-  .animate-sheet-in {
-    animation: sheet-in 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-  }
-  .animate-reel-jitter {
-    animation: reel-jitter 0.12s linear infinite;
-  }
-  .animate-drawer-in {
-    transform-origin: left center;
-    animation: drawer-in 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-  }
-  .animate-float {
-    animation: float-3d 4.5s ease-in-out infinite;
-    transform-style: preserve-3d;
-  }
-  .animate-fade-up {
-    animation: fade-up 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-  }
-  .animate-pop-in {
-    animation: pop-in 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-  }
-  .animate-overlay-in {
-    animation: overlay-in 0.3s ease-out both;
-  }
-  .animate-glow {
-    animation: glow-pulse 2.4s ease-in-out infinite;
+  dialog::backdrop {
+    background: rgb(12 1 4 / 0.78);
   }
 }
 
 @layer components {
-  .card {
-    @apply rounded-xl border border-night-700/60 bg-night-900 p-4;
+  .page {
+    @apply mx-auto w-full max-w-page px-4 pb-32 pt-8 sm:px-6 md:pb-20 md:pt-12;
   }
-  .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold transition-all duration-150 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100;
+  .h1 {
+    @apply text-[clamp(3rem,9vw,5rem)] leading-[0.92];
   }
-  .btn-primary {
-    @apply btn bg-accent text-night-950 hover:bg-accent/90 hover:shadow-[0_0_22px_rgba(0,192,48,0.35)];
+  .h2 {
+    @apply text-[2rem] leading-none sm:text-[2.375rem];
   }
-  .btn-secondary {
-    @apply btn border border-night-700 bg-night-800 text-slate-200 hover:border-night-400 hover:bg-night-700;
+  .lede {
+    @apply max-w-[34rem] text-lg leading-snug text-dust;
   }
-  .input {
-    @apply w-full rounded-lg border border-night-700 bg-night-800 px-3 py-2.5 text-sm text-slate-100 placeholder:text-night-400 focus:border-accent focus:outline-none;
+
+  /* The main action is an admission ticket. The shape sits on ::before so the
+     notches don't clip the focus ring. */
+  .btn-ticket {
+    @apply relative isolate inline-flex min-h-12 items-center justify-center gap-2 px-7 py-3 text-[1.0625rem] font-semibold leading-tight text-ticket-ink transition-transform duration-150 active:scale-[0.97];
   }
-  .chip {
-    @apply rounded-full border border-night-700 bg-night-800 px-3 py-1.5 text-xs font-medium text-slate-300 transition-colors;
+  .btn-ticket::before {
+    content: "";
+    @apply absolute inset-0 -z-10 rounded-md bg-ticket transition-colors duration-150;
+    -webkit-mask: radial-gradient(circle 7px at 0 50%, #0000 96%, #000) left / 51% 100% no-repeat,
+      radial-gradient(circle 7px at 100% 50%, #0000 96%, #000) right / 51% 100% no-repeat;
+    mask: radial-gradient(circle 7px at 0 50%, #0000 96%, #000) left / 51% 100% no-repeat,
+      radial-gradient(circle 7px at 100% 50%, #0000 96%, #000) right / 51% 100% no-repeat;
   }
-  .chip-active {
-    @apply border-accent bg-accent/15 text-accent shadow-[0_0_14px_rgba(0,192,48,0.25)];
+  .btn-ticket:disabled,
+  .btn-ticket[aria-disabled="true"] {
+    @apply cursor-not-allowed text-dust active:scale-100;
   }
-  .title-grad {
-    @apply bg-gradient-to-r from-white via-white to-slate-400 bg-clip-text text-transparent;
+  .btn-ticket:disabled::before,
+  .btn-ticket[aria-disabled="true"]::before {
+    @apply bg-velvet-700;
+  }
+
+  .btn-quiet {
+    @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-md bg-velvet-700 px-5 py-3 text-base font-medium leading-tight text-screen transition-[background-color,transform] duration-150 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-text {
+    @apply inline-flex min-h-11 items-center gap-1.5 text-base font-medium text-ticket underline decoration-velvet-500 decoration-2 underline-offset-4 transition-colors disabled:opacity-50;
+  }
+  @media (hover: hover) {
+    .btn-ticket:not(:disabled):hover::before {
+      @apply bg-white;
+    }
+    .btn-quiet:not(:disabled):hover {
+      @apply bg-velvet-600;
+    }
+    .btn-text:hover {
+      @apply decoration-ticket;
+    }
+  }
+
+  .field {
+    @apply min-h-12 w-full rounded-md border border-velvet-500 bg-velvet-900 px-4 py-2.5 text-base text-screen placeholder:text-dust/80;
+  }
+  .panel {
+    @apply rounded-lg bg-velvet-900 p-5 sm:p-7;
+  }
+}
+
+/* ---------- The auditorium ---------- */
+.house {
+  --valance: 38px;
+  --drape: 26px;
+  --seats: 34px;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: radial-gradient(90% 75% at 50% 42%, #5a1526 0%, #360c17 46%, #1a0409 100%);
+}
+@media (min-width: 768px) {
+  .house {
+    --valance: 60px;
+    --drape: clamp(70px, 10vw, 200px);
+    --seats: 52px;
+  }
+}
+/* The picture dissolves into the room, so the title can sit over its edge. */
+.still {
+  position: relative;
+  margin-inline: auto;
+  width: min(100%, 77.5rem);
+  aspect-ratio: 4 / 3;
+  max-height: 44dvh;
+  -webkit-mask: linear-gradient(#000 58%, transparent 98%);
+  mask: linear-gradient(#000 58%, transparent 98%);
+}
+@media (min-width: 768px) {
+  .still {
+    width: min(100% - var(--drape) * 1.5, 77.5rem);
+    aspect-ratio: 2 / 1;
+    max-height: 58dvh;
+  }
+}
+.still-blank {
+  background: radial-gradient(80% 90% at 50% 40%, #fff1ec, #f0cfc9);
+}
+.valance {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 3;
+  height: var(--valance, 58px);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 80' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='a' x2='0' y2='1'%3E%3Cstop stop-color='%23570916'/%3E%3Cstop offset='.55' stop-color='%23a5142b'/%3E%3Cstop offset='1' stop-color='%23c81d3b'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath fill='url(%23a)' d='M0 0h160v30Q80 98 0 30z'/%3E%3Cg fill='none' stroke='%23570916' stroke-opacity='.6' stroke-width='2'%3E%3Cpath d='M0 20q80 58 160 0M0 9q80 46 160 0M12-4q68 42 136 0'/%3E%3C/g%3E%3Cpath fill='none' stroke='%23f593a4' stroke-opacity='.75' stroke-width='2.5' d='M0 30q80 68 160 0'/%3E%3C/svg%3E")
+    50% 0 / calc(var(--valance, 58px) * 2.3) 100% repeat-x;
+  filter: drop-shadow(0 8px 10px rgb(10 1 3 / 0.55));
+}
+.drape {
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: 2;
+  width: var(--drape, 34px);
+  background: linear-gradient(180deg, rgb(20 2 6 / 0.55), transparent 22%, transparent 62%, rgb(20 2 6 / 0.7)),
+    repeating-linear-gradient(90deg, #5d0a19 0, #8d1126 9px, #c21c39 17px, #a11530 24px, #6d0c1d 33px, #4c0713 40px);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M0 0h100c0 30-26 50-56 62-5 2-5 6-1 8 14 8 22 18 24 30H0z'/%3E%3C/svg%3E")
+    0 0 / 100% 100% no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M0 0h100c0 30-26 50-56 62-5 2-5 6-1 8 14 8 22 18 24 30H0z'/%3E%3C/svg%3E")
+    0 0 / 100% 100% no-repeat;
+}
+.drape-right {
+  inset: 0 0 0 auto;
+  transform: scaleX(-1);
+}
+.seats {
+  position: absolute;
+  inset: auto 0 -1px;
+  z-index: 4;
+  height: var(--seats, 40px);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 78 60'%3E%3Cpath fill='%231a0409' d='M0 60V32h5V17Q5 3 19 3h40q14 0 14 14v15h5v28z'/%3E%3Cpath fill='none' stroke='%237d0f22' stroke-width='2' d='M6 31V17Q6 4 19 4h40q13 0 13 13v14'/%3E%3C/svg%3E")
+    50% 100% / auto 100% repeat-x;
+}
+/* The curtains part once per visit. layout.tsx marks the first page view. */
+.tab-curtain {
+  display: none;
+  position: absolute;
+  inset: 0 50% 0 -2%;
+  z-index: 2;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgb(20 2 6 / 0.5), transparent 25%, transparent 65%, rgb(20 2 6 / 0.65)),
+    repeating-linear-gradient(90deg, #5d0a19 0, #8d1126 12px, #c21c39 24px, #a11530 34px, #6d0c1d 46px, #4c0713 56px);
+  animation: part 0.9s cubic-bezier(0.6, 0, 0.25, 1) 0.05s both;
+}
+html[data-curtain] .tab-curtain {
+  display: block;
+}
+.tab-curtain-right {
+  inset: 0 -2% 0 50%;
+  animation-name: part-right;
+}
+@keyframes part {
+  to {
+    transform: translateX(-102%) scaleX(0.6);
+    visibility: hidden;
+  }
+}
+@keyframes part-right {
+  to {
+    transform: translateX(102%) scaleX(0.6);
+    visibility: hidden;
+  }
+}
+
+/* Whether this device has a library is known before first paint (see
+   layout.tsx), so returning viewers never see the welcome page flash by. */
+html[data-library="yes"] .if-new,
+html:not([data-library="yes"]) .if-returning {
+  display: none;
+}
+
+/* ---------- Small motions ---------- */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+.rise {
+  animation: rise 0.35s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+@keyframes stamp {
+  0% {
+    opacity: 0;
+    transform: scale(1.7) rotate(-14deg);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(0.95) rotate(-8deg);
+  }
+  100% {
+    transform: scale(1) rotate(-8deg);
+  }
+}
+.stamp {
+  animation: stamp 0.28s ease-out both;
+}
+@keyframes lamp {
+  50% {
+    opacity: 0.55;
+  }
+}
+.skeleton {
+  @apply bg-velvet-800;
+  animation: lamp 1.6s ease-in-out infinite;
+}
+
+.sheet[open] {
+  animation: sheet-up 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.sheet[open]::backdrop {
+  animation: fade 0.2s ease-out;
+}
+@keyframes sheet-up {
+  from {
+    transform: translateY(40px);
+    opacity: 0;
+  }
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+.scroll-row {
+  display: flex;
+  gap: 0.75rem;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+}
+.scroll-row::-webkit-scrollbar {
+  display: none;
+}
+.scroll-row > * {
+  scroll-snap-align: start;
+  flex: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ---------- The admission ticket ---------- */
+.ticket {
+  color: #2b0710;
+  background: #ffb9c4;
+  border-radius: 10px;
+  -webkit-mask: radial-gradient(circle 13px at 0 50%, #0000 97%, #000) left / 51% 100% no-repeat,
+    radial-gradient(circle 13px at 100% 50%, #0000 97%, #000) right / 51% 100% no-repeat;
+  mask: radial-gradient(circle 13px at 0 50%, #0000 97%, #000) left / 51% 100% no-repeat,
+    radial-gradient(circle 13px at 100% 50%, #0000 97%, #000) right / 51% 100% no-repeat;
+}
+.time-field {
+  color-scheme: light;
+}
+.time-field::-webkit-calendar-picker-indicator {
+  margin-left: 0.15rem;
+  width: 1rem;
+  height: 1rem;
+  opacity: 0.7;
+}
+
+/* ---------- Games ---------- */
+.film-strip {
+  height: 20px;
+  background: repeating-linear-gradient(90deg, transparent 0 9px, #fff1ec 9px 21px, transparent 21px 30px) 0 50% / 30px 9px repeat-x;
+  opacity: 0.85;
+}
+.coin-toss {
+  animation: toss 1.8s cubic-bezier(0.3, 0.1, 0.25, 1);
+}
+@keyframes toss {
+  40% {
+    translate: 0 -5rem;
+    scale: 1.12;
   }
 }

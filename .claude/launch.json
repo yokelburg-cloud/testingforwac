@@ -1,0 +1,7 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "film-night-dev", "runtimeExecutable": "node", "runtimeArgs": ["node_modules/next/dist/bin/next", "dev", "-p", "4330"], "port": 4330 },
+    { "name": "film-night-built", "runtimeExecutable": "node", "runtimeArgs": ["node_modules/next/dist/bin/next", "start", "-p", "4320"], "port": 4320 }
+  ]
+}

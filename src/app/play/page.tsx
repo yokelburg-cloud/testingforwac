@@ -1,94 +1,64 @@
+import type { Metadata } from "next";
 import Link from "next/link";
-import { redirect } from "next/navigation";
 
-import { AppNav } from "@/components/AppNav";
-import { createClient } from "@/lib/supabase/server";
+import { ART } from "@/components/games/art";
+import { PageHead } from "@/components/ui";
 
-const MODES = [
+export const metadata: Metadata = { title: "Games" };
+
+const GROUPS = [
   {
-    href: "/dashboard",
-    name: "Recommend",
-    desc: "Set the mood and get eight tailored picks — the classic way.",
-    tag: "Start here",
+    title: "When you can't agree",
+    games: [
+      { slug: "faceoff", name: "Final Cut", desc: "Eight films, head to head, until one is left." },
+      { slug: "veto", name: "Veto Draft", desc: "Take turns striking films out. The survivor wins." },
+      { slug: "coin", name: "Coin Flip", desc: "Down to two? Heads or tails." },
+    ],
   },
   {
-    href: "/faceoff",
-    name: "Final Cut",
-    desc: "Eight films, head-to-head knockouts, one champion. Great for two.",
-    tag: "Tournament",
+    title: "When it's just you",
+    games: [
+      { slug: "match", name: "Movie Match", desc: "Swipe through films and keep the ones you'd watch." },
+      { slug: "wheel", name: "Spin the Wheel", desc: "Let the reel run, and watch where it stops." },
+      { slug: "slots", name: "Lucky Slots", desc: "Three reels pick the mood, era and length." },
+    ],
   },
   {
-    href: "/veto",
-    name: "Veto Draft",
-    desc: "Take turns striking films off the board until one survives.",
-    tag: "For couples",
-  },
-  {
-    href: "/wheel",
-    name: "Spin the Wheel",
-    desc: "A poster reel spins and fate picks. Respin as much as you like.",
-    tag: "Fast",
-  },
-  {
-    href: "/slots",
-    name: "Lucky Slots",
-    desc: "Mood, era and runtime lock in like a slot machine, picks deal out.",
-    tag: "Chaotic",
-  },
-  {
-    href: "/match",
-    name: "Movie Match",
-    desc: "Swipe through your library — save the yeses for later.",
-    tag: "Solo browse",
-  },
-  {
-    href: "/double",
-    name: "Double Feature",
-    desc: "Two films that pair well — same era, contrast, or a marathon.",
-    tag: "Long night",
-  },
-  {
-    href: "/coin",
-    name: "Coin Flip",
-    desc: "Down to two? A 3D coin makes the final call.",
-    tag: "Tiebreaker",
+    title: "When you've got all night",
+    games: [
+      { slug: "double", name: "Double Feature", desc: "Pairs and trios that belong together." },
+      { slug: "gauntlet", name: "The Gauntlet", desc: "A themed film every day, and a streak to protect." },
+    ],
   },
 ];
 
-export default async function PlayPage() {
-  const supabase = createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/");
-
+export default function PlayPage() {
   return (
-    <div className="min-h-screen">
-      <AppNav active="play" />
-      <main className="mx-auto max-w-3xl px-4 py-6">
-        <h1 className="animate-fade-up title-grad text-2xl font-bold">Ways to Pick</h1>
-        <p className="animate-fade-up mt-1 text-sm text-night-400" style={{ animationDelay: "60ms" }}>
-          Eight ways to end the &ldquo;what should we watch&rdquo; argument. Pick your weapon.
-        </p>
-        <div className="mt-6 grid gap-3 sm:grid-cols-2">
-          {MODES.map((m, i) => (
-            <Link
-              key={m.href}
-              href={m.href}
-              className="card animate-fade-up group transition-all hover:-translate-y-0.5 hover:border-accent"
-              style={{ animationDelay: `${100 + i * 60}ms` }}
-            >
-              <div className="flex items-start justify-between gap-2">
-                <p className="font-bold text-white group-hover:text-accent">{m.name}</p>
-                <span className="shrink-0 rounded-full bg-night-800 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-night-400">
-                  {m.tag}
-                </span>
-              </div>
-              <p className="mt-1 text-sm leading-snug text-slate-300">{m.desc}</p>
-            </Link>
-          ))}
-        </div>
-      </main>
+    <div className="page">
+      <PageHead title="Settle it with a game">Eight ways to stop scrolling and start watching.</PageHead>
+      <div className="space-y-12">
+        {GROUPS.map((g) => (
+          <section key={g.title}>
+            <h2 className="h2 mb-4">{g.title}</h2>
+            <ul className={`grid gap-3 sm:gap-4 ${g.games.length === 3 ? "md:grid-cols-3" : "md:grid-cols-2"}`}>
+              {g.games.map((game) => (
+                <li key={game.slug}>
+                  <Link
+                    href={`/${game.slug}`}
+                    className="group grid h-full grid-cols-[8.5rem_1fr] items-stretch overflow-hidden rounded-lg bg-velvet-900 transition-colors hover:bg-velvet-800 md:flex md:flex-col"
+                  >
+                    <span className="flex min-h-28 items-center bg-velvet-700 p-2.5 transition-colors group-hover:bg-curtain-deep md:h-44 md:p-5">{ART[game.slug]}</span>
+                    <span className="self-center p-4 md:self-start md:p-5">
+                      <span className="block font-display text-[1.875rem] leading-none md:text-4xl">{game.name}</span>
+                      <span className="mt-1.5 block leading-snug text-dust">{game.desc}</span>
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
     </div>
   );
 }

@@ -1,21 +1,9 @@
-import { redirect } from "next/navigation";
+import type { Metadata } from "next";
 
-import { WheelClient } from "@/components/WheelClient";
-import { createClient } from "@/lib/supabase/server";
+import { Wheel } from "@/components/games/Wheel";
 
-export default async function WheelPage() {
-  const supabase = createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/");
+export const metadata: Metadata = { title: "Spin the Wheel" };
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("id")
-    .eq("user_id", user.id)
-    .maybeSingle();
-  if (!profile) redirect("/setup");
-
-  return <WheelClient />;
+export default function Page() {
+  return <Wheel />;
 }

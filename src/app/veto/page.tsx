@@ -1,21 +1,9 @@
-import { redirect } from "next/navigation";
+import type { Metadata } from "next";
 
-import { VetoClient } from "@/components/VetoClient";
-import { createClient } from "@/lib/supabase/server";
+import { VetoDraft } from "@/components/games/VetoDraft";
 
-export default async function VetoPage() {
-  const supabase = createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/");
+export const metadata: Metadata = { title: "Veto Draft" };
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("id")
-    .eq("user_id", user.id)
-    .maybeSingle();
-  if (!profile) redirect("/setup");
-
-  return <VetoClient />;
+export default function Page() {
+  return <VetoDraft />;
 }

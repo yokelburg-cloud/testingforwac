@@ -1,100 +1,67 @@
 import { NextResponse } from "next/server";
 
-import { LIMITS, rateLimit } from "@/lib/rateLimit";
-import { createClient } from "@/lib/supabase/server";
+import { deriveSlug } from "@/lib/slug";
+import { rateLimit } from "@/lib/rateLimit";
+import { tmdbGet, tmdbKey, toMeta, yearOf, type TmdbMovie } from "@/lib/tmdb";
+import type { PersonFilm, PersonSummary } from "@/lib/types";
 
-export const runtime = "nodejs";
+interface RawPerson {
+  id: number;
+  name: string;
+  profile_path?: string | null;
+  known_for_department?: string;
+  known_for?: { title?: string }[];
+  popularity?: number;
+}
+type Credit = TmdbMovie & { job?: string; character?: string; order?: number };
 
-const IMG = "https://image.tmdb.org/t/p/w185";
+const summary = (p: RawPerson): PersonSummary => ({
+  id: p.id,
+  name: p.name,
+  photo: p.profile_path ?? null,
+  role: p.known_for_department === "Directing" ? "Director" : p.known_for_department === "Acting" ? "Actor" : p.known_for_department ?? null,
+  knownFor: (p.known_for ?? []).map((k) => k.title).filter((t): t is string => Boolean(t)).slice(0, 2),
+});
 
-/**
- * GET /api/person?q=... — search people (directors, actors).
- * GET /api/person?id=... — filmography for one person.
- * TMDB's official API — no scraping.
- */
+/** GET /api/person?q=… searches; ?id=… returns someone's films, newest first. */
 export async function GET(request: Request) {
-  const supabase = createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
-
-  const limited = rateLimit("person", user.id, LIMITS.browse);
+  const limited = rateLimit(request, "browse");
   if (limited) return limited;
+  if (!tmdbKey()) return NextResponse.json({ error: "People search isn't set up on this site yet." }, { status: 503 });
 
-  const key = process.env.TMDB_API_KEY;
-  if (!key) return NextResponse.json({ enabled: false });
-
-  const url = new URL(request.url);
-  const q = url.searchParams.get("q")?.trim();
-  const id = url.searchParams.get("id");
-
-  try {
-    if (q) {
-      const data = await fetch(
-        `https://api.themoviedb.org/3/search/person?api_key=${key}&query=${encodeURIComponent(q)}&include_adult=false`,
-        { signal: AbortSignal.timeout(6000) }
-      ).then((r) => r.json());
-      const people = (data?.results ?? []).slice(0, 6).map(
-        (p: {
-          id: number;
-          name: string;
-          profile_path: string | null;
-          known_for_department: string;
-        }) => ({
-          id: p.id,
-          name: p.name,
-          photoUrl: p.profile_path ? `${IMG}${p.profile_path}` : null,
-          role: p.known_for_department === "Directing" ? "Director" : p.known_for_department,
-        })
-      );
-      return NextResponse.json({ enabled: true, people });
-    }
-
-    if (id && /^\d+$/.test(id)) {
-      const data = await fetch(
-        `https://api.themoviedb.org/3/person/${id}/movie_credits?api_key=${key}`,
-        { signal: AbortSignal.timeout(8000) }
-      ).then((r) => r.json());
-
-      interface Credit {
-        id: number;
-        title?: string;
-        release_date?: string;
-        poster_path?: string | null;
-        job?: string;
-        character?: string;
-        popularity?: number;
-        vote_count?: number;
-      }
-
-      const seen = new Set<number>();
-      const films: {
-        title: string;
-        year: number | null;
-        posterUrl: string | null;
-        role: string;
-      }[] = [];
-
-      const directed: Credit[] = (data?.crew ?? []).filter((c: Credit) => c.job === "Director");
-      const acted: Credit[] = (data?.cast ?? []).filter((c: Credit) => (c.vote_count ?? 0) > 50);
-
-      for (const c of [...directed, ...acted]) {
-        if (!c.title || seen.has(c.id)) continue;
-        seen.add(c.id);
-        films.push({
-          title: c.title,
-          year: c.release_date ? Number(c.release_date.slice(0, 4)) || null : null,
-          posterUrl: c.poster_path ? `https://image.tmdb.org/t/p/w342${c.poster_path}` : null,
-          role: c.job === "Director" ? "Director" : (c.character ?? "Actor"),
-        });
-      }
-      films.sort((a, b) => (b.year ?? 0) - (a.year ?? 0));
-      return NextResponse.json({ enabled: true, films: films.slice(0, 60) });
-    }
-
-    return NextResponse.json({ error: "Missing q or id" }, { status: 400 });
-  } catch {
-    return NextResponse.json({ enabled: true, people: [], films: [] });
+  const params = new URL(request.url).searchParams;
+  const headers = { "Cache-Control": "public, max-age=3600, s-maxage=86400" };
+  const q = params.get("q")?.trim().slice(0, 100);
+  if (q) {
+    const data = await tmdbGet<{ results?: RawPerson[] }>("/search/person", { query: q, include_adult: "false" });
+    if (!data) return NextResponse.json({ error: "TMDB didn't answer. Try again." }, { status: 502 });
+    return NextResponse.json({ people: (data.results ?? []).slice(0, 8).map(summary) }, { headers });
   }
+
+  const id = Number(params.get("id"));
+  if (!Number.isInteger(id) || id <= 0) return NextResponse.json({ error: "Who are you looking for?" }, { status: 400 });
+  const person = await tmdbGet<RawPerson & { movie_credits?: { cast?: Credit[]; crew?: Credit[] } }>(`/person/${id}`, {
+    append_to_response: "movie_credits",
+  });
+  if (!person) return NextResponse.json({ error: "Couldn't load their films. Try again." }, { status: 502 });
+
+  const today = new Date().toISOString().slice(0, 10);
+  const films = new Map<number, PersonFilm>();
+  const add = (list: Credit[], role: (c: Credit) => string | null) => {
+    for (const c of list) {
+      if (!c.title || films.has(c.id) || !c.release_date || c.release_date > today) continue;
+      if ((c.vote_count ?? 0) < 20) continue; // home videos, bonus features
+      const year = yearOf(c);
+      films.set(c.id, { slug: deriveSlug(c.title, year), title: c.title, year, role: role(c), meta: toMeta(c) });
+    }
+  };
+  add((person.movie_credits?.crew ?? []).filter((c) => c.job === "Director"), () => "Director");
+  add(
+    (person.movie_credits?.cast ?? []).filter((c) => !/\b(self|himself|herself|archive)\b/i.test(c.character ?? "")),
+    (c) => c.character || null
+  );
+  return NextResponse.json(
+    { person: summary(person), films: [...films.values()].sort((a, b) => (b.year ?? 0) - (a.year ?? 0)).slice(0, 120) },
+    { headers }
+  );
 }

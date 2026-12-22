@@ -2,86 +2,65 @@ import "server-only";
 
 import { XMLParser } from "fast-xml-parser";
 
-import { deriveSlug, slugFromUrl } from "@/lib/slug";
-import type { FilmUpsert } from "@/lib/import";
-
-const FETCH_TIMEOUT_MS = 10_000;
+import { deriveSlug, filmPageFromUrl } from "@/lib/slug";
+import type { FilmRow } from "@/lib/types";
 
 interface RssItem {
-  title?: string;
   link?: string;
-  "letterboxd:filmTitle"?: string;
+  "letterboxd:filmTitle"?: string | number;
   "letterboxd:filmYear"?: string | number;
   "letterboxd:memberRating"?: string | number;
   "letterboxd:watchedDate"?: string;
 }
 
-export interface RssData {
-  films: FilmUpsert[];
-  avatarUrl: string | null;
+export class FeedError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+  }
 }
 
-/**
- * Fetch and parse a Letterboxd RSS feed into film rows (plus the channel
- * avatar when the feed exposes one).
- * Server-only: avoids CORS and keeps all outbound requests off the client.
- * This uses the official per-user RSS feed — no HTML scraping.
- */
-export async function fetchRssData(rssUrl: string): Promise<RssData> {
-  const parsed = new URL(rssUrl);
-  if (parsed.protocol !== "https:" || parsed.hostname !== "letterboxd.com") {
-    throw new Error("RSS URL must be a letterboxd.com feed");
-  }
-
-  const res = await fetch(rssUrl, {
-    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-    headers: { "User-Agent": "LetterboxdNight/1.0 (personal library sync)" },
-    cache: "no-store",
+/** Read someone's public Letterboxd feed: their latest diary entries, which can be as few as ten. */
+export async function fetchFeed(username: string): Promise<{ films: FilmRow[]; avatar: string | null }> {
+  const res = await fetch(`https://letterboxd.com/${username.toLowerCase()}/rss/`, {
+    signal: AbortSignal.timeout(10_000),
+    headers: { "User-Agent": "LetterboxdNight/2.0 (personal library sync)" },
+    next: { revalidate: 600 },
+  }).catch(() => {
+    throw new FeedError("Letterboxd didn't answer. Try again in a minute.", 502);
   });
-  if (!res.ok) {
-    throw new Error(`RSS fetch failed (${res.status}). Check the feed URL and that the account is public.`);
+  if (res.status === 404) {
+    throw new FeedError(`There's no public Letterboxd profile called ${username}. Check the spelling.`, 404);
   }
+  if (!res.ok) throw new FeedError("Letterboxd turned the request away. Try again in a few minutes.", 502);
 
-  const xml = await res.text();
-  const parser = new XMLParser({ ignoreAttributes: true });
-  const doc = parser.parse(xml);
+  const doc = new XMLParser({ ignoreAttributes: true, parseTagValue: false }).parse(await res.text());
+  const channel = doc?.rss?.channel;
+  const items: RssItem[] = [channel?.item ?? []].flat();
 
-  const channelImage = doc?.rss?.channel?.image?.url;
-  const avatarUrl =
-    typeof channelImage === "string" && channelImage.startsWith("https://") ? channelImage : null;
-
-  const rawItems = doc?.rss?.channel?.item;
-  if (!rawItems) return { films: [], avatarUrl };
-  const items: RssItem[] = Array.isArray(rawItems) ? rawItems : [rawItems];
-
-  const films: FilmUpsert[] = [];
+  const films: FilmRow[] = [];
   for (const item of items) {
-    const filmTitle = item["letterboxd:filmTitle"];
-    // Skip list items — only diary/watch entries carry a film title.
-    if (!filmTitle) continue;
-
-    const title = String(filmTitle);
-    const yearRaw = Number(item["letterboxd:filmYear"]);
-    const year = Number.isInteger(yearRaw) && yearRaw > 1870 ? yearRaw : null;
-    const ratingRaw = Number(item["letterboxd:memberRating"]);
-    const rating = Number.isFinite(ratingRaw) && ratingRaw >= 0 && ratingRaw <= 5 ? ratingRaw : null;
-    const watchedDate =
-      typeof item["letterboxd:watchedDate"] === "string" &&
-      /^\d{4}-\d{2}-\d{2}$/.test(item["letterboxd:watchedDate"])
-        ? item["letterboxd:watchedDate"]
-        : null;
-    const slug = slugFromUrl(item.link) ?? deriveSlug(title, year);
-
+    const title = item["letterboxd:filmTitle"];
+    if (!title) continue; // lists have no film title
+    const year = Number(item["letterboxd:filmYear"]) || null;
+    const rating = Number(item["letterboxd:memberRating"]);
+    const watched = item["letterboxd:watchedDate"];
     films.push({
-      film_slug: slug,
-      title,
+      film_slug: deriveSlug(String(title), year),
+      title: String(title),
       year,
-      rating,
-      watched_date: watchedDate,
+      rating: rating > 0 && rating <= 5 ? rating : null,
+      watched_date: watched && /^\d{4}-\d{2}-\d{2}$/.test(watched) ? watched : null,
+      added: null,
       entry_type: "rss",
       source: "rss",
       review: null,
+      uri: filmPageFromUrl(item.link),
     });
   }
-  return { films, avatarUrl };
+
+  const image = channel?.image?.url;
+  return {
+    films,
+    avatar: typeof image === "string" && image.startsWith("https://") ? image : null,
+  };
 }

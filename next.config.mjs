@@ -1,26 +1,14 @@
 /**
- * Security headers.
- *
- * The app renders user-supplied text (film titles, reviews) and stores avatars
- * as inline data URLs, so the defaults are worth tightening before it goes
- * public. No full CSP here on purpose: Next's runtime needs inline scripts,
- * and a policy carrying 'unsafe-inline' buys nothing while making the config
- * look safer than it is. Framing, sniffing and referrer leakage are the ones
- * that actually pay off.
+ * Security headers. No full content policy on purpose: Next needs inline
+ * scripts, and a policy with 'unsafe-inline' looks safer than it is. Framing,
+ * sniffing and referrer leaks are the ones worth closing.
  */
 const securityHeaders = [
-  // Nobody should be embedding this app in an iframe.
   { key: "X-Frame-Options", value: "DENY" },
-  { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
-  // Don't let the browser second-guess declared content types.
+  { key: "Content-Security-Policy", value: "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'" },
   { key: "X-Content-Type-Options", value: "nosniff" },
-  // Send the origin off-site, never the full path — join codes live in URLs.
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-  // Nothing here needs any of these.
-  {
-    key: "Permissions-Policy",
-    value: "camera=(), microphone=(), geolocation=(), interest-cohort=()",
-  },
+  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
 ];
 
 /** @type {import('next').NextConfig} */
@@ -29,6 +17,10 @@ const nextConfig = {
   poweredByHeader: false,
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
+  },
+  async redirects() {
+    // Addresses from the first version.
+    return [{ source: "/dashboard", destination: "/", permanent: false }, { source: "/join/:code", destination: "/compare", permanent: false }];
   },
 };
 

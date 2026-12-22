@@ -1,364 +1,119 @@
 import "server-only";
 
-import { GENRE_NAMES } from "@/lib/filmMeta";
-import { MOOD_GENRES, type Candidate } from "@/lib/recommend";
+import { CATALOG } from "@/lib/catalog";
+import { eraDates, fits, inEra, MOOD_GENRES, RUNTIME_MAX } from "@/lib/filters";
+import { dailyRoll, tasteReasons, tasteScore, type Taste } from "@/lib/recommend";
 import { deriveSlug } from "@/lib/slug";
-import { getCultKeywordId, searchMovie, tmdbGet, tmdbKey, type TmdbMovie } from "@/lib/tmdb";
-import type { FilmRow, TonightFilters } from "@/lib/types";
+import { getCultKeywordId, mapLimit, resolveMovie, runtimeOf, tmdbGet, tmdbKey, toMeta, yearOf, type TmdbMovie } from "@/lib/tmdb";
+import type { Candidate, FilmRef, TonightFilters } from "@/lib/types";
 
 /**
- * Discovery beyond the user's own library, using TMDB's official API.
+ * Films from beyond the library, found through TMDB's official API:
  *
- * The curated catalog is ~160 hand-tagged films — a fine floor, but a heavy
- * user exhausts it and then "discovery" stops discovering. Three sources run
- * here instead:
+ *   loved   films TMDB links to ones the viewer rated highly
+ *   great   highly rated by thousands of voters
+ *   gem     highly rated by only a few hundred
+ *   cult    TMDB's "cult film" keyword
+ *   tagged  the hand-tagged catalogue, for moods genres can't describe
  *
- *   canon    the widely-agreed greats, heavily voted and highly rated
- *   cult     TMDB's "cult film" keyword — the midnight-movie shelf
- *   gem      strong ratings on a modest vote count: the genuinely overlooked
- *
- * plus "because you loved X", which seeds TMDB's own recommendation graph
- * with the films this user rated highest. That last one is the only source
- * that reacts to a specific film rather than a general profile.
- *
- * Everything is filtered against tonight's settings and the user's library,
- * and every call is cached. No scraping.
+ * The caller drops anything already in the library, so the viewer's film list
+ * never has to be sent here.
  */
-
-const RUNTIME_LTE: Record<TonightFilters["runtimeCap"], number | null> = {
-  under90: 95,
-  under105: 110,
-  under120: 125,
-  under150: 155,
-  any: null,
-};
-
-function eraWindow(era: TonightFilters["era"]): { gte: string; lte: string } | null {
-  if (era === "any") return null;
-  if (era === "pre1970") return { gte: "1900-01-01", lte: "1969-12-31" };
-  const start = parseInt(era, 10);
-  return { gte: `${start}-01-01`, lte: `${start + 9}-12-31` };
-}
-
-function inEraYear(year: number | null, era: TonightFilters["era"]): boolean {
-  if (era === "any") return true;
-  if (year === null) return false;
-  if (era === "pre1970") return year < 1970;
-  const start = parseInt(era, 10);
-  return year >= start && year < start + 10;
-}
-
-/** Every slug and title-derived slug the user already has, for exclusion. */
-function ownedSlugs(library: FilmRow[]): Set<string> {
-  const owned = new Set<string>();
-  for (const f of library) {
-    owned.add(f.film_slug);
-    owned.add(deriveSlug(f.title, f.year));
-    owned.add(deriveSlug(f.title));
-  }
-  return owned;
-}
-
-interface LaneSpec {
-  name: "canon" | "cult" | "gem";
-  params: Record<string, string>;
-  label: (year: number | null) => string;
-  base: number;
-}
-
-async function laneSpecs(): Promise<LaneSpec[]> {
-  const cultId = await getCultKeywordId();
-  const lanes: LaneSpec[] = [
-    {
-      name: "canon",
-      params: { "vote_count.gte": "3000", "vote_average.gte": "7.5" },
-      label: (y) => (y && y < 1985 ? "A canonical classic you haven't logged" : "Widely held as a great"),
-      base: 7,
-    },
-    {
-      name: "gem",
-      params: {
-        "vote_count.gte": "200",
-        "vote_count.lte": "2500",
-        "vote_average.gte": "7.2",
-      },
-      label: () => "An overlooked pick — loved by the few who found it",
-      base: 6.5,
-    },
-  ];
-  if (cultId !== null) {
-    lanes.splice(1, 0, {
-      name: "cult",
-      params: { with_keywords: String(cultId), "vote_count.gte": "150", "vote_average.gte": "6.5" },
-      label: () => "A cult favourite outside your library",
-      base: 6.8,
-    });
-  }
-  return lanes;
-}
-
-function scoreExternal(
-  m: TmdbMovie,
-  affinity: Map<number, number>,
-  base: number
-): { score: number; reasons: string[]; genreNames: string[]; vote: number | null } {
-  const genreIds = m.genre_ids ?? [];
-  const deltas = genreIds.map((g) => affinity.get(g)).filter((d): d is number => d !== undefined);
-  const taste = deltas.length > 0 ? deltas.reduce((s, d) => s + d, 0) / deltas.length : 0;
-  const vote = typeof m.vote_average === "number" ? m.vote_average : null;
-
-  const reasons: string[] = [];
-  const lovedHit = genreIds.find((g) => (affinity.get(g) ?? 0) >= 0.25);
-  if (lovedHit !== undefined && GENRE_NAMES[lovedHit]) {
-    reasons.push(`You rate ${GENRE_NAMES[lovedHit].toLowerCase()} above your own average`);
-  }
-  if (vote !== null && vote >= 7.5) reasons.push(`Rated ${vote.toFixed(1)} on TMDB`);
-
+export function toCandidate(m: TmdbMovie, base: number, taste: Taste, lead: string[]): Candidate | null {
+  if (!m.title) return null;
+  const year = yearOf(m);
+  const meta = toMeta(m);
+  const slug = deriveSlug(m.title, year);
   return {
-    // Sits just under a watchlist film (10) so the watchlist still leads, but
-    // a strongly on-taste discovery can climb past a weak watchlist entry.
-    score: base + taste * 4 + (vote !== null ? Math.max(0, vote - 7) : 0),
-    reasons,
-    genreNames: genreIds
-      .map((g) => GENRE_NAMES[g])
-      .filter(Boolean)
-      .slice(0, 3),
-    vote,
+    slug,
+    title: m.title,
+    year,
+    meta,
+    score: base + tasteScore(meta, year, taste) + dailyRoll(slug) * 2,
+    reasons: [...lead, ...tasteReasons(meta, year, taste)],
+    seen: false,
+    discovery: true,
   };
 }
 
-/** Canon / cult / gem lanes, mixed so one set of picks spans all three. */
-async function fetchLanes(
+type Results = { results?: TmdbMovie[] };
+
+export async function discover(
   filters: TonightFilters,
-  owned: Set<string>,
-  affinity: Map<number, number>,
-  perLane: number
+  seeds: (FilmRef & { rating: number })[],
+  taste: Taste,
+  page: number
 ): Promise<Candidate[]> {
-  const moodGenres = MOOD_GENRES[filters.mood] ?? [];
-  const lovedGenres = [...affinity.entries()]
-    .filter(([, delta]) => delta >= 0.2)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 3)
-    .map(([g]) => g);
-  const genres = moodGenres.length > 0 ? moodGenres : lovedGenres;
+  if (!tmdbKey()) return [];
 
   const shared: Record<string, string> = {
     include_adult: "false",
-    include_video: "false",
     sort_by: "vote_average.desc",
+    page: String(((Math.floor(Date.now() / 86_400_000) + page - 1) % 5) + 1),
   };
-  if (genres.length > 0) shared.with_genres = genres.join("|");
-
-  const runtimeLte = RUNTIME_LTE[filters.runtimeCap];
-  if (runtimeLte !== null) shared["with_runtime.lte"] = String(runtimeLte);
-
-  const window = eraWindow(filters.era);
-  if (window) {
-    shared["primary_release_date.gte"] = window.gte;
-    shared["primary_release_date.lte"] = window.lte;
-  }
+  const { want, avoid } = MOOD_GENRES[filters.mood];
+  const liked = [...taste.genres].filter(([, d]) => d >= 0.1).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([g]) => g);
+  const genres = want.length ? want : liked;
+  if (genres.length) shared.with_genres = genres.join("|");
+  if (avoid.length) shared.without_genres = avoid.join(",");
+  const max = RUNTIME_MAX[filters.runtimeCap];
+  if (max) shared["with_runtime.lte"] = String(max);
+  shared["with_runtime.gte"] = "60";
+  const dates = filters.mood === "classic" && filters.era === "any" ? ["1920-01-01", "1984-12-31"] : eraDates(filters.era);
+  if (dates) [shared["primary_release_date.gte"], shared["primary_release_date.lte"]] = dates;
   if (filters.language === "english") shared.with_original_language = "en";
 
-  // Rotate the page by day so discovery isn't the same twenty films forever.
-  const page = String((Math.floor(Date.now() / 86_400_000) % 5) + 1);
+  const yearAgo = new Date(Date.now() - 365 * 86_400_000).toISOString().slice(0, 10);
+  const settled: Record<string, string> = dates && dates[1] < yearAgo ? {} : { "primary_release_date.lte": yearAgo };
 
-  const lanes = await laneSpecs();
-  const results = await Promise.all(
-    lanes.map(async (lane) => {
-      const data = await tmdbGet<{ results?: TmdbMovie[] }>("/discover/movie", {
-        ...shared,
-        ...lane.params,
-        page,
-      });
-      const out: Candidate[] = [];
-      for (const m of data?.results ?? []) {
-        if (!m.title) continue;
-        // TMDB has no "not English" filter, so foreign nights filter here.
-        if (filters.language === "foreign" && m.original_language === "en") continue;
+  const lane = async (params: Record<string, string>, base: number, why: (score: string) => string) =>
+    ((await tmdbGet<Results>("/discover/movie", { ...shared, ...params }))?.results ?? []).map((m) =>
+      toCandidate(m, base, taste, [why((m.vote_average ?? 0).toFixed(1))])
+    );
 
-        const year = m.release_date ? Number(m.release_date.slice(0, 4)) || null : null;
-        const slug = deriveSlug(m.title, year);
-        if (owned.has(slug) || owned.has(deriveSlug(m.title))) continue;
+  const loved = async () => {
+    const lists = await Promise.all(
+      seeds.map(async (seed) => {
+        const found = await resolveMovie(seed.title, seed.year);
+        const data = found && (await tmdbGet<Results>(`/movie/${found.id}/recommendations`));
+        return (data?.results ?? []).slice(0, 12).map((m) => toCandidate(m, 3.5, taste, [`Because you loved ${seed.title}.`]));
+      })
+    );
+    return lists.flat();
+  };
 
-        const scored = scoreExternal(m, affinity, lane.base);
-        out.push({
-          slug,
-          title: m.title,
-          year,
-          score: scored.score,
-          reasons: [...scored.reasons, lane.label(year)],
-          seen: false,
-          discovery: true,
-          vote: scored.vote,
-          genreNames: scored.genreNames,
-        });
-      }
-      out.sort((a, b) => b.score - a.score);
-      return out.slice(0, perLane);
-    })
-  );
+  const tagged = async () => {
+    if (filters.mood === "any") return [];
+    const picks = CATALOG.filter((e) => e.m.includes(filters.mood) && inEra(e.y, filters.era))
+      .sort((a, b) => dailyRoll(b.t) - dailyRoll(a.t))
+      .slice(0, 10);
+    const found = await mapLimit(picks, 10, (e) => resolveMovie(e.t, e.y));
+    return found.map((m) => m && toCandidate(m, 2.5, taste, []));
+  };
 
-  return results.flat();
-}
-
-/**
- * "Because you loved X" — TMDB's recommendation graph, seeded with the films
- * this user rated highest. Seeds rotate daily so the same two favourites
- * don't drive recommendations forever.
- */
-async function fetchBecauseYouLoved(
-  filters: TonightFilters,
-  library: FilmRow[],
-  owned: Set<string>,
-  affinity: Map<number, number>,
-  max: number
-): Promise<Candidate[]> {
-  // Best-rated distinct films, most recent watch first as a tiebreak.
-  const best = new Map<string, FilmRow>();
-  for (const f of library) {
-    if (f.rating === null || f.rating < 4.5 || f.entry_type === "watchlist") continue;
-    const existing = best.get(f.film_slug);
-    if (!existing || (f.rating ?? 0) > (existing.rating ?? 0)) best.set(f.film_slug, f);
-  }
-  const seedPool = [...best.values()].sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0));
-  if (seedPool.length === 0) return [];
-
-  // Two distinct seeds, offset so they aren't adjacent in the ranking.
-  const day = Math.floor(Date.now() / 86_400_000);
-  const seeds = [
-    ...new Map(
-      [0, 1]
-        .map((i) => seedPool[(day + i * 7) % seedPool.length])
-        .map((f) => [f.film_slug, f] as const)
-    ).values(),
-  ];
-
-  const perSeed = Math.max(2, Math.ceil(max / seeds.length));
-  const results = await Promise.all(
-    seeds.map(async (seed) => {
-      const found = await searchMovie(seed.title, seed.year);
-      if (!found) return [];
-      const data = await tmdbGet<{ results?: TmdbMovie[] }>(
-        `/movie/${found.id}/recommendations`,
-        {}
-      );
-
-      const out: Candidate[] = [];
-      for (const m of data?.results ?? []) {
-        if (!m.title) continue;
-        if (filters.language === "english" && m.original_language !== "en") continue;
-        if (filters.language === "foreign" && m.original_language === "en") continue;
-
-        const year = m.release_date ? Number(m.release_date.slice(0, 4)) || null : null;
-        if (!inEraYear(year, filters.era)) continue;
-
-        const slug = deriveSlug(m.title, year);
-        if (owned.has(slug) || owned.has(deriveSlug(m.title))) continue;
-
-        const scored = scoreExternal(m, affinity, 8);
-        out.push({
-          slug,
-          title: m.title,
-          year,
-          score: scored.score,
-          reasons: [
-            `Because you gave ${seed.title} ${seed.rating}★`,
-            ...scored.reasons,
-          ],
-          seen: false,
-          discovery: true,
-          vote: scored.vote,
-          genreNames: scored.genreNames,
-        });
-      }
-      out.sort((a, b) => b.score - a.score);
-      return out.slice(0, perSeed);
-    })
-  );
-
-  return results.flat();
-}
-
-/**
- * All external discovery for one request. Sources run concurrently and each
- * failure is contained — a dead lane costs variety, never the whole request.
- */
-export async function fetchDiscoverCandidates(
-  filters: TonightFilters,
-  library: FilmRow[],
-  affinity: Map<number, number>,
-  max = 16
-): Promise<Candidate[]> {
-  if (!tmdbKey()) return [];
-  const owned = ownedSlugs(library);
-
-  const [lanes, loved] = await Promise.all([
-    fetchLanes(filters, owned, affinity, Math.max(3, Math.floor(max / 4))).catch(() => []),
-    fetchBecauseYouLoved(filters, library, owned, affinity, Math.max(4, Math.floor(max / 3))).catch(
-      () => []
-    ),
+  const cult = await getCultKeywordId();
+  const lanes = await Promise.all([
+    loved(),
+    tagged(),
+    // New releases open with inflated scores, so both of these wait a year.
+    lane({ ...settled, "vote_count.gte": "3000", "vote_average.gte": "7.4" }, 2, (n) => `${n} out of 10 on TMDB, from thousands of votes.`),
+    lane({ ...settled, "vote_count.gte": "600", "vote_count.lte": "3000", "vote_average.gte": "7.3" }, 2, (n) => `Less well known, but ${n} out of 10 on TMDB.`),
+    cult
+      ? lane({ with_keywords: String(cult), "vote_count.gte": "150", "vote_average.gte": "6.4" }, 1.5, () => "A cult favourite.")
+      : Promise.resolve([]),
   ]);
 
-  // Dedupe across sources, keeping the higher-scoring reason set.
-  const bySlug = new Map<string, Candidate>();
-  for (const c of [...loved, ...lanes]) {
-    const existing = bySlug.get(c.slug);
-    if (!existing || c.score > existing.score) bySlug.set(c.slug, c);
+  const best = new Map<string, Candidate>();
+  for (const c of lanes.flat()) {
+    if (!c || (best.get(c.slug)?.score ?? -Infinity) >= c.score) continue;
+    // Recommendation lists ignore tonight's filters, so check them here.
+    if (fits(c.year, c.meta, { ...filters, runtimeCap: "any" }) === false) continue;
+    best.set(c.slug, c);
   }
 
-  return [...bySlug.values()].sort((a, b) => b.score - a.score).slice(0, max);
-}
-
-/**
- * Verify AI-suggested titles against TMDB.
- *
- * A language model naming films is useful but unreliable — it invents
- * plausible titles and misremembers years. Every suggestion is resolved
- * through TMDB search: anything that doesn't exist is dropped, and anything
- * that does comes back with a real year, real genres and a real slug rather
- * than the model's guess.
- */
-export async function verifySuggestions(
-  suggestions: { title: string; year: number | null }[],
-  filters: TonightFilters,
-  library: FilmRow[],
-  affinity: Map<number, number>,
-  max = 8
-): Promise<Candidate[]> {
-  if (!tmdbKey() || suggestions.length === 0) return [];
-  const owned = ownedSlugs(library);
-
-  const resolved = await Promise.all(
-    suggestions.slice(0, 12).map(async (s) => {
-      const m = await searchMovie(s.title, s.year);
-      if (!m?.title) return null;
-
-      const year = m.release_date ? Number(m.release_date.slice(0, 4)) || null : null;
-      if (!inEraYear(year, filters.era)) return null;
-      if (filters.language === "english" && m.original_language !== "en") return null;
-      if (filters.language === "foreign" && m.original_language === "en") return null;
-
-      const slug = deriveSlug(m.title, year);
-      if (owned.has(slug) || owned.has(deriveSlug(m.title))) return null;
-
-      const scored = scoreExternal(m, affinity, 7.5);
-      return {
-        slug,
-        title: m.title,
-        year,
-        score: scored.score,
-        reasons: [...scored.reasons, "A deep cut for tonight's mood"],
-        seen: false,
-        discovery: true,
-        vote: scored.vote,
-        genreNames: scored.genreNames,
-      } satisfies Candidate;
-    })
-  );
-
-  const bySlug = new Map<string, Candidate>();
-  for (const c of resolved) {
-    if (c && !bySlug.has(c.slug)) bySlug.set(c.slug, c);
-  }
-  return [...bySlug.values()].sort((a, b) => b.score - a.score).slice(0, max);
+  const top = [...best.values()].sort((a, b) => b.score - a.score).slice(0, 36);
+  await mapLimit(top, 18, async (c) => {
+    c.meta!.runtime = await runtimeOf(c.meta!.id);
+  });
+  return top.filter((c) => !max || !c.meta!.runtime || c.meta!.runtime <= max);
 }

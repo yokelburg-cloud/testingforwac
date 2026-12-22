@@ -1,21 +1,9 @@
-import { redirect } from "next/navigation";
+import type { Metadata } from "next";
 
-import { GauntletClient } from "@/components/GauntletClient";
-import { createClient } from "@/lib/supabase/server";
+import { Gauntlet } from "@/components/games/Gauntlet";
 
-export default async function GauntletPage() {
-  const supabase = createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/");
+export const metadata: Metadata = { title: "The Gauntlet" };
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("id")
-    .eq("user_id", user.id)
-    .maybeSingle();
-  if (!profile) redirect("/setup");
-
-  return <GauntletClient />;
+export default function Page() {
+  return <Gauntlet />;
 }

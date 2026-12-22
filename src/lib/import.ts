@@ -1,23 +1,8 @@
-import "server-only";
-
-import JSZip from "jszip";
-
 import { parseCsv } from "@/lib/csv";
-import { deriveSlug, slugFromUrl } from "@/lib/slug";
-import type { EntryType, ImportSummary } from "@/lib/types";
+import { deriveSlug, filmPageFromUrl } from "@/lib/slug";
+import type { EntryType, FilmRow, ImportSummary } from "@/lib/types";
 
-export interface FilmUpsert {
-  film_slug: string;
-  title: string;
-  year: number | null;
-  rating: number | null;
-  watched_date: string | null;
-  entry_type: EntryType;
-  source: "csv" | "rss";
-  review: string | null;
-}
-
-const MAX_ZIP_BYTES = 30 * 1024 * 1024; // 30 MB — exports are typically < 5 MB
+const MAX_ZIP_BYTES = 30 * 1024 * 1024; // exports are typically under 5 MB
 const MAX_ROWS_PER_FILE = 50_000;
 
 function toYear(value: string | undefined): number | null {
@@ -28,166 +13,117 @@ function toYear(value: string | undefined): number | null {
 function toRating(value: string | undefined): number | null {
   if (!value) return null;
   const n = Number(value);
-  return Number.isFinite(n) && n >= 0 && n <= 5 ? n : null;
+  return Number.isFinite(n) && n > 0 && n <= 5 ? n : null;
 }
 
-function toDate(value: string | undefined): string | null {
-  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
-  return value;
-}
+const toDate = (value: string | undefined) =>
+  value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null;
 
-function rowToFilm(
-  row: Record<string, string>,
-  entryType: EntryType,
-  dateField: string | null
-): FilmUpsert | null {
+function rowToFilm(row: Record<string, string>, type: EntryType): FilmRow | null {
   const title = row["Name"];
   if (!title) return null;
   const year = toYear(row["Year"]);
-  const slug = slugFromUrl(row["Letterboxd URI"]) ?? deriveSlug(title, year);
+  const link = row["Letterboxd URI"];
   return {
-    film_slug: slug,
+    film_slug: deriveSlug(title, year),
     title,
     year,
     rating: toRating(row["Rating"]),
-    watched_date: dateField ? toDate(row[dateField]) : null,
-    entry_type: entryType,
+    // Only the diary records when a film was watched. "Date" elsewhere is the
+    // day it was ticked off on Letterboxd; counting it as a watch doubled up
+    // every film logged a day late.
+    watched_date: type === "diary" ? toDate(row["Watched Date"]) : null,
+    added: toDate(row["Date"]),
+    entry_type: type,
     source: "csv",
     review: null,
+    // Diary links open one diary entry; the other files link the film itself.
+    uri: type === "diary" ? null : filmPageFromUrl(link) ?? (link?.startsWith("https://boxd.it/") ? link : null),
   };
 }
 
 /**
- * Parse a Letterboxd export ZIP into normalized film rows.
- * Reads diary.csv, watched.csv, ratings.csv and watchlist.csv when present.
- * The raw ZIP is never persisted — only the rows returned here are stored.
+ * Read a Letterboxd export ZIP into film rows. Runs in the browser, so the
+ * file never leaves the device.
  */
 export async function parseExportZip(
-  buffer: Buffer
-): Promise<{ films: FilmUpsert[]; summary: ImportSummary }> {
-  if (buffer.byteLength > MAX_ZIP_BYTES) {
-    throw new Error("ZIP is too large — expected a Letterboxd export under 30 MB");
+  file: Blob
+): Promise<{ films: FilmRow[]; summary: ImportSummary }> {
+  if (file.size > MAX_ZIP_BYTES) {
+    throw new Error("That file is over 30 MB, which is too big to be a Letterboxd export.");
   }
 
-  const zip = await JSZip.loadAsync(buffer);
-  const filesFound: string[] = [];
-  const counts = { diaryEntries: 0, ratings: 0, watched: 0, watchlist: 0, reviews: 0 };
+  const { default: JSZip } = await import("jszip");
+  const zip = await JSZip.loadAsync(await file.arrayBuffer()).catch(() => {
+    throw new Error("That isn't a ZIP file. Upload the export exactly as Letterboxd gave it to you.");
+  });
 
-  // Keyed by slug|date|type to dedupe within the ZIP itself.
-  const filmMap = new Map<string, FilmUpsert>();
-
-  const addFilm = (film: FilmUpsert | null) => {
-    if (!film) return false;
-    const key = `${film.film_slug}|${film.watched_date ?? ""}|${film.entry_type}`;
-    const existing = filmMap.get(key);
-    if (existing) {
-      // Keep the richest row (prefer one with a rating).
-      if (existing.rating === null && film.rating !== null) filmMap.set(key, film);
-      return false;
-    }
-    filmMap.set(key, film);
-    return true;
+  const readCsv = async (name: string) => {
+    // Shallowest match first: exports carry deleted/ and orphaned/ copies of
+    // the same file names, and those must not win.
+    const entry = Object.values(zip.files)
+      .filter((f) => !f.dir && f.name.split("/").pop()?.toLowerCase() === name)
+      .filter((f) => !/(^|\/)(deleted|orphaned)\//i.test(f.name))
+      .sort((a, b) => a.name.split("/").length - b.name.split("/").length)[0];
+    return entry ? parseCsv(await entry.async("string")).slice(0, MAX_ROWS_PER_FILE) : null;
   };
 
-  const readCsv = async (name: string): Promise<Record<string, string>[] | null> => {
-    // Exports sometimes nest files in a folder — match by basename.
-    const entry = Object.values(zip.files).find(
-      (f) => !f.dir && f.name.split("/").pop()?.toLowerCase() === name
-    );
-    if (!entry) return null;
-    filesFound.push(name);
-    const text = await entry.async("string");
-    const rows = parseCsv(text);
-    return rows.slice(0, MAX_ROWS_PER_FILE);
-  };
-
-  const diary = await readCsv("diary.csv");
-  if (diary) {
-    for (const row of diary) {
-      if (addFilm(rowToFilm(row, "diary", "Watched Date"))) counts.diaryEntries++;
-    }
-  }
-
-  const watched = await readCsv("watched.csv");
-  if (watched) {
-    for (const row of watched) {
-      const film = rowToFilm(row, "watched", "Date");
-      // Skip films already covered by a diary entry on the same date.
-      if (addFilm(film)) counts.watched++;
-    }
-  }
-
-  const ratings = await readCsv("ratings.csv");
-  if (ratings) {
-    for (const row of ratings) {
-      if (addFilm(rowToFilm(row, "rating", null))) counts.ratings++;
-    }
-  }
-
-  const watchlist = await readCsv("watchlist.csv");
-  if (watchlist) {
-    for (const row of watchlist) {
-      if (addFilm(rowToFilm(row, "watchlist", null))) counts.watchlist++;
-    }
-  }
-
-  // reviews.csv carries the user's written reviews — attach them to the
-  // matching watch entries (same film, same date when possible).
-  const reviews = await readCsv("reviews.csv");
-  if (reviews) {
-    for (const row of reviews) {
-      const reviewText = row["Review"]?.trim();
-      const title = row["Name"];
-      if (!reviewText || !title) continue;
-      const year = toYear(row["Year"]);
-      const slug = slugFromUrl(row["Letterboxd URI"]) ?? deriveSlug(title, year);
-      const date = toDate(row["Watched Date"]) ?? toDate(row["Date"]);
-
-      const exactKeys = [
-        `${slug}|${date ?? ""}|diary`,
-        `${slug}|${date ?? ""}|watched`,
-        `${slug}|${date ?? ""}|rating`,
-      ];
-      let attached = false;
-      for (const key of exactKeys) {
-        const film = filmMap.get(key);
-        if (film) {
-          film.review = reviewText.slice(0, 10000);
-          attached = true;
-          break;
-        }
-      }
-      if (!attached) {
-        // Fall back to any entry of this film, else create a standalone row.
-        const any = [...filmMap.values()].find((f) => f.film_slug === slug);
-        if (any) {
-          any.review = reviewText.slice(0, 10000);
-        } else {
-          filmMap.set(`${slug}|${date ?? ""}|diary`, {
-            film_slug: slug,
-            title,
-            year,
-            rating: toRating(row["Rating"]),
-            watched_date: date,
-            entry_type: "diary",
-            source: "csv",
-            review: reviewText.slice(0, 10000),
-          });
-        }
-      }
-      counts.reviews++;
-    }
-  }
-
-  if (filesFound.length === 0) {
+  const [profile, diary, watched, ratings, watchlist, reviews] = await Promise.all(
+    ["profile.csv", "diary.csv", "watched.csv", "ratings.csv", "watchlist.csv", "reviews.csv"].map(readCsv)
+  );
+  if (!diary && !watched && !ratings && !watchlist) {
     throw new Error(
-      "No Letterboxd CSVs found in the ZIP. Upload the official export from letterboxd.com/user/exportdata"
+      "There are no Letterboxd files in that ZIP. Use the one from Settings, then Data, then Export your data."
     );
   }
 
-  const films = [...filmMap.values()];
-  return {
-    films,
-    summary: { filesFound, ...counts, totalUpserted: films.length },
+  const rows = new Map<string, FilmRow>();
+  const counts = { diaryEntries: 0, ratings: 0, watched: 0, watchlist: 0, reviews: 0 };
+  const add = (list: Record<string, string>[] | null, type: EntryType, count: keyof typeof counts) => {
+    for (const row of list ?? []) {
+      const film = rowToFilm(row, type);
+      if (!film) continue;
+      const key = `${film.film_slug}|${film.watched_date ?? ""}|${type}`;
+      if (rows.has(key)) continue;
+      rows.set(key, film);
+      counts[count]++;
+    }
   };
+  add(diary, "diary", "diaryEntries");
+  add(watched, "watched", "watched");
+  add(ratings, "rating", "ratings");
+  add(watchlist, "watchlist", "watchlist");
+
+  const bySlug = new Map<string, FilmRow[]>();
+  for (const f of rows.values()) bySlug.set(f.film_slug, [...(bySlug.get(f.film_slug) ?? []), f]);
+
+  for (const row of reviews ?? []) {
+    const text = row["Review"]?.trim();
+    const film = text ? rowToFilm(row, "diary") : null;
+    if (!film) continue;
+    const entries = bySlug.get(film.film_slug) ?? [];
+    const match = entries.find((f) => f.watched_date && f.watched_date === film.watched_date) ?? entries[0];
+    if (match) match.review = text.slice(0, 10_000);
+    else rows.set(`${film.film_slug}|${film.watched_date ?? ""}|diary`, { ...film, review: text.slice(0, 10_000) });
+    counts.reviews++;
+  }
+
+  return {
+    films: [...rows.values()],
+    summary: { username: profile?.[0]?.["Username"] || null, ...counts },
+  };
+}
+
+/** Add new feed entries, skipping watches the library already has. */
+export function mergeFeed(films: FilmRow[], feed: FilmRow[]): { films: FilmRow[]; added: number } {
+  const seen = new Set(
+    films.filter((f) => f.entry_type !== "watchlist").map((f) => `${f.film_slug}|${f.watched_date ?? ""}`)
+  );
+  const fresh = feed.filter((f) => {
+    const key = `${f.film_slug}|${f.watched_date ?? ""}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  return { films: fresh.length ? [...films, ...fresh] : films, added: fresh.length };
 }

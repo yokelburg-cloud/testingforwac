@@ -1,79 +1,60 @@
 # Letterboxd Night
 
-Turn your Letterboxd library into tonight's perfect pick. Mobile-first Next.js app:
-import your official Letterboxd export **once**, keep it fresh automatically, and get
-metadata-driven recommendations plus a dozen ways to actually decide what to watch.
+Bring your Letterboxd watchlist. Leave with one film to watch tonight.
 
-- **No scraping** — only the official export ZIP, your public feed, and the TMDB API.
-- **Import once** — films live in Supabase Postgres; new watches sync automatically.
-- **Metadata brain** — genres, runtimes, languages and ratings are learned progressively
-  (film_meta), so mood/runtime/language filters work for real.
-- **AI polish** — one Gemini call per request, cached 24h, 10/day per user, always
-  falling back to the deterministic engine.
+There is no account and no database. Your library is read in the browser from the official
+Letterboxd export and stays on your device.
 
-## Features
+## What it does
 
-**Ways to pick:** Recommend (mood/era/intensity/runtime/language + curfew mode) ·
-Final Cut knockout tournament · Veto Draft elimination · Spin the Wheel · Lucky Slots ·
-Movie Match swipe deck · Double Feature (same era / contrast / marathon / by director,
-with combined runtimes) · Coin Flip · guided Chat
+- **Tonight:** one film picked from your watchlist, with a reason. Change the mood, era, length or
+  language, or say when you need to be finished by. You can also describe what you fancy in words.
+- **Games:** Final Cut, Veto Draft, Coin Flip, Movie Match, Spin the Wheel, Lucky Slots,
+  Double Feature and The Gauntlet.
+- **Cinemas:** what's coming out and when, plus how much of a director's or actor's work you've seen.
+- **Stats:** your habits in charts (each with a table view) and a year in review.
+- **You:** badges, friends, films that suit everyone watching, backup and restore.
 
-**Explore:** Coming Soon release calendar (watchlist-matched) · Directors & Actors
-filmography coverage · The Gauntlet daily challenges · Your Stats (heatmap, histogram,
-decades, the "Build" analyzer with levels/archetypes/tiers) · Wrapped year-in-film
+## Run it
 
-**Together:** Compare sessions with join codes and shareable invite links · RSS-only
-guest profiles · compromise picks · Friends with growing libraries, avatars and builds
-
-**Everything else:** film info sheets (your rating, watches, review, where-to-watch,
-Stremio, Tonight Mode) · reviews import · achievements · On This Day · PWA install ·
-haptics · confetti · 3D tilt everywhere
-
-## Stack
-
-Next.js 14 (App Router) · TypeScript · Tailwind CSS · Supabase (Auth + Postgres) ·
-TMDB (server-side) · Gemini (server-side, optional)
-
-## Local development
+Needs Node 20.9 or newer.
 
 ```bash
 npm install
-cp .env.example .env.local   # fill in values (see below)
+cp .env.example .env.local   # then add your TMDB key
 npm run dev                  # http://localhost:3000
 ```
 
-## Supabase setup
+`npm run typecheck` checks the types. `npm run build` makes the production version.
 
-1. Create a project at [supabase.com](https://supabase.com).
-2. Open the **SQL Editor** and run each file in `supabase/migrations/` in order
-   (0001 → 0004).
-3. **Authentication → URL Configuration**:
-   - Set **Site URL** to your app URL (`http://localhost:3000` for dev, your prod URL later).
-   - Add `<url>/auth/callback` to **Redirect URLs**.
-4. **Settings → API**: copy the project URL, publishable key and secret key into env vars.
+## Settings
 
-## Environment variables
+| Variable | Notes |
+| --- | --- |
+| `TMDB_API_KEY` | Server only. Free from [TMDB](https://www.themoviedb.org/settings/api). |
 
-| Variable | Where | Notes |
-| --- | --- | --- |
-| `NEXT_PUBLIC_SUPABASE_URL` | client + server | Project URL |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | client + server | Publishable key — safe to expose |
-| `SUPABASE_SERVICE_ROLE_KEY` | **server only** | Bypasses RLS. Never commit, never expose |
-| `GEMINI_API_KEY` | **server only** | Optional — deterministic engine runs without it |
-| `TMDB_API_KEY` | **server only** | Optional but recommended — posters, metadata, calendar, people search |
+The Supabase and Gemini variables from earlier versions are no longer used.
 
-**Never commit real values.** `.env*` files are gitignored. Rotate any key that has ever
-been pasted into a chat or client-side code.
+## How it fits together
 
-## Deploy to Vercel
+- Every page is built ahead of time and served as a static file.
+- `src/lib/library.tsx` holds the library, saved in the browser's IndexedDB.
+- `src/lib/import.ts` reads the export ZIP in the browser. The file is never uploaded.
+- `src/app/api/*` are small, rate-limited routes that look things up on TMDB and read public
+  Letterboxd feeds. They store nothing about the visitor.
+- `src/lib/site.ts` holds the app's name, so renaming it is a one-line change.
 
-1. Push this repo to GitHub and import it in [vercel.com](https://vercel.com).
-2. Add the env vars above (Project → Settings → Environment Variables).
-3. Deploy, then update Supabase's Site URL / Redirect URLs to the Vercel domain.
+## Limits worth knowing
 
-## Where users get their Letterboxd data
+- A public Letterboxd username gives only that person's latest diary entries, and no watchlist.
+  The full picture needs the export ZIP.
+- Libraries don't sync between devices. Use Back up and Restore on the You page.
 
-- **Export ZIP**: [letterboxd.com/user/exportdata](https://letterboxd.com/user/exportdata) —
-  uploaded once on `/setup`; diary, watched, ratings, watchlist and reviews all import.
-- Afterwards the library updates itself from the user's public feed (auto-sync when
-  stale, manual Refresh button). Friends' libraries grow the same way.
+## Credits and terms
+
+- Film details and pictures come from TMDB. This application uses TMDB and the TMDB APIs but is not
+  endorsed, certified, or otherwise approved by TMDB. The free key is for non-commercial use.
+- Where-to-watch listings come from JustWatch, by way of TMDB.
+- This is an independent project. It isn't made by, endorsed by or connected to Letterboxd.
+- Fonts: League Gothic and Instrument Sans, both SIL Open Font License.
+- Icons: Lucide (ISC). Confetti: canvas-confetti (ISC). ZIP reading: JSZip (used under MIT).

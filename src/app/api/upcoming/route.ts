@@ -1,128 +1,54 @@
 import { NextResponse } from "next/server";
 
-import { createAdminClient } from "@/lib/supabase/admin";
-import { LIMITS, rateLimit } from "@/lib/rateLimit";
-import { createClient } from "@/lib/supabase/server";
-
-export const runtime = "nodejs";
+import { rateLimit } from "@/lib/rateLimit";
+import { deriveSlug } from "@/lib/slug";
+import { tmdbGet, tmdbKey, toMeta, yearOf, type TmdbMovie } from "@/lib/tmdb";
+import type { CinemaFilm } from "@/lib/types";
 
 const REGION = "GB";
-const CACHE_TTL_MS = 6 * 3600 * 1000;
 
-interface ReleaseItem {
-  title: string;
-  year: number | null;
-  date: string; // YYYY-MM-DD regional release date
-  posterUrl: string | null;
-  onWatchlist?: boolean;
-}
-
-const normalize = (t: string) => t.toLowerCase().replace(/[^a-z0-9]/g, "");
-
-let cache: { t: number; data: { nowPlaying: ReleaseItem[]; upcoming: ReleaseItem[] } } | null =
-  null;
-
-interface TmdbMovie {
-  title?: string;
-  release_date?: string;
-  poster_path?: string | null;
-  popularity?: number;
-}
-
-async function tmdbList(path: string, key: string, page = 1): Promise<TmdbMovie[]> {
-  const res = await fetch(
-    `https://api.themoviedb.org/3/movie/${path}?api_key=${key}&region=${REGION}&page=${page}`,
-    { signal: AbortSignal.timeout(8000) }
-  );
-  if (!res.ok) return [];
-  const data = await res.json();
-  return Array.isArray(data?.results) ? data.results : [];
-}
-
-function toItem(m: TmdbMovie): ReleaseItem | null {
-  if (!m.title || !m.release_date) return null;
-  return {
-    title: m.title,
-    year: Number(m.release_date.slice(0, 4)) || null,
-    date: m.release_date,
-    posterUrl: m.poster_path ? `https://image.tmdb.org/t/p/w342${m.poster_path}` : null,
-  };
-}
-
-/** GET /api/upcoming — cinema releases: now playing + coming soon (TMDB). */
-export async function GET() {
-  const supabase = createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
-
-  const limited = rateLimit("upcoming", user.id, LIMITS.batch);
+/** GET /api/upcoming: what's in UK cinemas now, and what's next. */
+export async function GET(request: Request) {
+  const limited = rateLimit(request, "browse");
   if (limited) return limited;
+  if (!tmdbKey()) return NextResponse.json({ error: "Cinema listings aren't set up on this site yet." }, { status: 503 });
 
-  const key = process.env.TMDB_API_KEY;
-  if (!key) return NextResponse.json({ enabled: false });
+  const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+  // Types 2 and 3 are cinema releases, so streaming premieres stay out.
+  const list = async (from: string, to: string, pages: number) => {
+    const data = await Promise.all(
+      Array.from({ length: pages }, (_, i) =>
+        tmdbGet<{ results?: TmdbMovie[] }>("/discover/movie", {
+          region: REGION,
+          with_release_type: "2|3",
+          "release_date.gte": from,
+          "release_date.lte": to,
+          sort_by: "popularity.desc",
+          include_adult: "false",
+          page: String(i + 1),
+        })
+      )
+    );
+    if (data.every((d) => d === null)) return null;
+    return data.flatMap((d) => d?.results ?? []);
+  };
+  const [now, next] = await Promise.all([list(day(-42), day(0), 1), list(day(1), day(150), 3)]);
+  if (!now || !next) return NextResponse.json({ error: "TMDB didn't answer. Try again in a minute." }, { status: 502 });
 
-  // The user's watchlist titles — upcoming releases they've already
-  // watchlisted on Letterboxd are the truest "recommended for you" signal.
-  const watchlistTitles = new Set<string>();
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("id")
-    .eq("user_id", user.id)
-    .maybeSingle();
-  if (profile) {
-    const admin = createAdminClient();
-    const { data: wl } = await admin
-      .from("films")
-      .select("title")
-      .eq("profile_id", profile.id)
-      .eq("entry_type", "watchlist");
-    for (const f of wl ?? []) watchlistTitles.add(normalize(f.title));
-  }
-
-  const withFlags = (items: ReleaseItem[]) =>
-    items.map((m) => ({ ...m, onWatchlist: watchlistTitles.has(normalize(m.title)) }));
-
-  if (cache && Date.now() - cache.t < CACHE_TTL_MS) {
-    return NextResponse.json({
-      enabled: true,
-      nowPlaying: withFlags(cache.data.nowPlaying),
-      upcoming: withFlags(cache.data.upcoming),
+  const seen = new Set<number>();
+  const clean = (movies: TmdbMovie[]) =>
+    movies.flatMap((m): CinemaFilm[] => {
+      if (!m.title || !m.release_date || !m.poster_path || seen.has(m.id)) return [];
+      seen.add(m.id);
+      return [{ slug: deriveSlug(m.title, yearOf(m)), title: m.title, year: yearOf(m), date: m.release_date, meta: toMeta(m) }];
     });
-  }
-
-  try {
-    const [nowRaw, up1, up2] = await Promise.all([
-      tmdbList("now_playing", key),
-      tmdbList("upcoming", key, 1),
-      tmdbList("upcoming", key, 2),
-    ]);
-
-    const today = new Date().toISOString().slice(0, 10);
-    const seen = new Set<string>();
-
-    const nowPlaying = nowRaw
-      .sort((a, b) => (b.popularity ?? 0) - (a.popularity ?? 0))
-      .map(toItem)
-      .filter((m): m is ReleaseItem => m !== null && m.date <= today)
-      .filter((m) => !seen.has(m.title) && seen.add(m.title))
-      .slice(0, 16);
-
-    const upcoming = [...up1, ...up2]
-      .map(toItem)
-      .filter((m): m is ReleaseItem => m !== null && m.date > today)
-      .filter((m) => !seen.has(m.title) && seen.add(m.title))
-      .sort((a, b) => (a.date < b.date ? -1 : 1))
-      .slice(0, 40);
-
-    cache = { t: Date.now(), data: { nowPlaying, upcoming } };
-    return NextResponse.json({
-      enabled: true,
-      nowPlaying: withFlags(nowPlaying),
-      upcoming: withFlags(upcoming),
-    });
-  } catch {
-    return NextResponse.json({ enabled: true, nowPlaying: [], upcoming: [] });
-  }
+  const nowPlaying = clean(now).slice(0, 18);
+  const upcoming = clean(next)
+    .filter((f) => f.date > day(0))
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .slice(0, 48);
+  return NextResponse.json(
+    { nowPlaying, upcoming },
+    { headers: { "Cache-Control": "public, max-age=1800, s-maxage=21600, stale-while-revalidate=86400" } }
+  );
 }
