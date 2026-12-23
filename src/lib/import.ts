@@ -55,7 +55,7 @@ export async function parseExportZip(
 
   const { default: JSZip } = await import("jszip");
   const data = await file.arrayBuffer().catch(() => {
-    throw new Error("That file wouldn't open. If your Mac unzipped it into a folder, compress the folder again and choose the ZIP that makes.");
+    throw new Error("That file wouldn't open. If your Mac unzipped it into a folder, right-click the folder, choose Compress and use the new ZIP.");
   });
   const zip = await JSZip.loadAsync(data).catch(() => {
     throw new Error("That isn't a ZIP file. Upload the export exactly as Letterboxd gave it to you.");
@@ -117,16 +117,23 @@ export async function parseExportZip(
   };
 }
 
+/** Until 23 December 2026 feed titles were saved with codes in them, such as "Ted&#039;s", so they looked like other films. */
+const coded = (f: FilmRow) => f.source === "rss" && f.title.includes("&#");
+function decoded(f: FilmRow): FilmRow {
+  const title = f.title.replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)));
+  return { ...f, title, film_slug: deriveSlug(title, f.year) };
+}
+
 /** Add new feed entries, skipping watches the library already has. */
 export function mergeFeed(films: FilmRow[], feed: FilmRow[]): { films: FilmRow[]; added: number } {
-  const seen = new Set(
-    films.filter((f) => f.entry_type !== "watchlist").map((f) => `${f.film_slug}|${f.watched_date ?? ""}`)
-  );
-  const fresh = feed.filter((f) => {
+  const seen = new Set<string>();
+  const isNew = (f: FilmRow) => {
     const key = `${f.film_slug}|${f.watched_date ?? ""}`;
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
-  return { films: fresh.length ? [...films, ...fresh] : films, added: fresh.length };
+    return !seen.has(key) && Boolean(seen.add(key));
+  };
+  const good = films.filter((f) => !coded(f));
+  good.filter((f) => f.entry_type !== "watchlist").forEach(isNew);
+  const mended = films.filter(coded).map(decoded).filter(isNew);
+  const fresh = feed.filter(isNew);
+  return { films: [...good, ...mended, ...fresh], added: fresh.length };
 }

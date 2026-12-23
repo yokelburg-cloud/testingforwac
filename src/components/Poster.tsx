@@ -54,7 +54,7 @@ export function Poster({
         <div className="skeleton h-full w-full" />
       ) : !titled ? null : (
         <div className="flex h-full flex-col justify-between bg-screen p-[9%] text-ticket-ink">
-          <span className="line-clamp-5 break-words font-display text-[clamp(1.1rem,15cqw,2.4rem)] leading-[0.95]">{film.title}</span>
+          <span className="line-clamp-5 break-words pb-[0.15em] font-display text-[clamp(1.1rem,15cqw,2.4rem)] leading-[0.95]">{film.title}</span>
           <span className="text-xs font-medium">{film.year}</span>
         </div>
       )}

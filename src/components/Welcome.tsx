@@ -29,8 +29,9 @@ export function Welcome() {
       <div id="start" className="page scroll-mt-4 !pt-10">
         <ImportPanel sample />
         <p className="mt-6 max-w-[44rem] text-dust">
-          No account needed. Your export is opened on this device and stays in this browser. Film titles, and how you score
-          each genre, are sent off to look up posters and suggestions, but nothing is kept about you.{" "}
+          No account needed. Your export is opened on this device and stays in this browser. Film titles, your username and
+          how you score each genre are sent off to look up posters, new diary entries and suggestions, but nothing is saved
+          about you.{" "}
           <Link href="/about" className="font-medium text-ticket underline underline-offset-4">
             More on privacy
           </Link>

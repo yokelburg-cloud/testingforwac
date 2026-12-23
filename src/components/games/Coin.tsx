@@ -56,11 +56,13 @@ export function Coin() {
             </div>
           ))}
         </div>
-        <datalist id="coin-films">
-          {list.map((t) => (
-            <option key={t} value={t} />
-          ))}
-        </datalist>
+        {!iosMode() && (
+          <datalist id="coin-films">
+            {list.map((t) => (
+              <option key={t} value={t} />
+            ))}
+          </datalist>
+        )}
         {list.length > 1 && (
           <button
             type="button"
@@ -82,10 +84,10 @@ export function Coin() {
             style={{ transform: `rotateX(${turn}deg)`, transition: flipping ? "transform 1.8s cubic-bezier(0.3, 0.1, 0.25, 1)" : "none" }}
           >
             <div className={`${face} border-ticket-deep bg-ticket text-ticket-ink`}>
-              <span className="line-clamp-4">{a.trim() || "Heads"}</span>
+              <span className="line-clamp-4 pb-[0.15em]">{a.trim() || "Heads"}</span>
             </div>
             <div className={`${face} border-curtain bg-curtain-deep text-screen [transform:rotateX(180deg)]`}>
-              <span className="line-clamp-4">{b.trim() || "Tails"}</span>
+              <span className="line-clamp-4 pb-[0.15em]">{b.trim() || "Tails"}</span>
             </div>
           </div>
         </div>

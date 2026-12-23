@@ -49,14 +49,21 @@ function TodaysFilm({ film }: { film: Candidate }) {
   );
 }
 
+/** Film nights run past midnight, so a day here ends at 6 in the morning, like the ticket. */
+const filmDay = () => {
+  const d = new Date();
+  d.setHours(d.getHours() - 6);
+  return d;
+};
+
 /** A themed film for every day of the week, and a streak to keep up. */
 export function Gauntlet() {
   const { films } = useLibrary();
   const [done, setDone] = useState<Record<string, boolean>>({});
-  const [now, setNow] = useState(() => new Date());
+  const [now, setNow] = useState(filmDay);
   // A phone can bring this page back days later just as it was left.
   useEffect(() => {
-    const check = () => setNow((n) => (iso(n) === iso(new Date()) ? n : new Date()));
+    const check = () => setNow((n) => (iso(n) === iso(filmDay()) ? n : filmDay()));
     document.addEventListener("visibilitychange", check);
     return () => document.removeEventListener("visibilitychange", check);
   }, []);

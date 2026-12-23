@@ -39,11 +39,13 @@ export const viewport: Viewport = {
 };
 
 /**
- * Runs before anything is painted. Marks iPhones and iPads, and whether this
- * device has a library, so the right things show first. Then it starts loading
- * tonight's picture early.
+ * Runs before anything is painted. Marks iPhones and iPads, phones with little
+ * height, and whether this device has a library, so the right things show first.
+ * Then it starts loading tonight's picture early. The height is only read here,
+ * because Chrome on an iPhone changes it as you scroll and the page would jump.
  */
 const BOOT = `try{var d=document,n=navigator;if(/iP(hone|ad|od)/.test(n.userAgent)||/Mac/.test(n.userAgent)&&n.maxTouchPoints>1)d.documentElement.dataset.ios=n.standalone||matchMedia("(display-mode:standalone)").matches?"app":"tab";
+if(matchMedia("(max-width:639px) and (max-height:700px)").matches)d.documentElement.dataset.short="yes";
 var l=localStorage;if(l.getItem("ln-has-library")){d.documentElement.dataset.library="yes";${EARLY_PAGE_SCRIPT}
 var h=JSON.parse(l.getItem("${HERO_KEY}")||"null");if(h&&h.day===new Date().toDateString()&&location.pathname==="/"){${EARLY_SCRIPT}}}
 if(!sessionStorage.getItem("ln-curtain")){sessionStorage.setItem("ln-curtain","1");d.documentElement.dataset.curtain="yes"}}catch(e){}`;

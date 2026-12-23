@@ -45,6 +45,8 @@ function changed() {
   listeners.forEach((l) => l());
   saveTimer ??= setTimeout(() => {
     saveTimer = null;
+    // Without a library there's nothing to keep, such as suggestions that turn up after it's been deleted.
+    if (document.documentElement.dataset.library !== "yes") return;
     kvSet(KEY, { v: 1, entries: [...cache].map(([k, m]) => [k, m, stamps.get(k)]) }).catch(() => {});
   }, 1500);
 }
@@ -110,6 +112,7 @@ async function pump() {
     if (!res.ok) throw new Error(String(res.status));
     const json: { enabled: boolean; films: Record<string, Entry> } = await res.json();
     for (const f of batch) {
+      if (!inFlight.has(f.slug)) continue; // The library was deleted while this was on its way.
       cache.set(f.slug, json.films[f.slug] ?? null);
       // Without a TMDB key, don't remember the blanks: one may be added later.
       stamps.set(f.slug, json.enabled ? today() : 0);
@@ -118,7 +121,7 @@ async function pump() {
   } catch {
     // Offline or rate limited. Put them back and ease off.
     pausedUntil = Date.now() + 20_000;
-    for (const f of batch) queue.set(f.slug, f);
+    for (const f of batch) if (inFlight.has(f.slug)) queue.set(f.slug, f);
     timer ??= setTimeout(pump, 20_000);
   } finally {
     for (const f of batch) inFlight.delete(f.slug);
@@ -141,6 +144,7 @@ export function clearMeta() {
   cache.clear();
   stamps.clear();
   queue.clear();
+  inFlight.clear();
   changed();
 }
 

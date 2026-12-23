@@ -47,7 +47,8 @@ The Supabase and Gemini variables from earlier versions are no longer used.
 - `src/lib/library.tsx` holds the library, saved in the browser's IndexedDB.
 - `src/lib/import.ts` reads the export ZIP in the browser. The file is never uploaded.
 - `src/app/api/*` are small, rate-limited routes that look things up on TMDB and read public
-  Letterboxd feeds. They store nothing about the visitor.
+  Letterboxd feeds. They save nothing about the visitor. The limits count requests from each internet
+  address, in memory only.
 - `src/lib/site.ts` holds the app's name and its phone label. To rename the app, change those two and
   the heading above. The hidden `letterboxd-night` markers in `store.ts` and `library.tsx`, and the saved
   items that start `ln-`, must stay as they are, or people lose their libraries and backups.

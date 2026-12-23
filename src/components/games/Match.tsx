@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { useFilmSheet } from "@/components/FilmSheet";
 import { DealProblem, factsOf, GameShell, NotEnough, useDeal, useSource } from "@/components/games/shared";
 import { Poster, PosterCard, PosterGrid } from "@/components/Poster";
+import { AskTwice } from "@/components/ui";
 import { buzz } from "@/lib/haptics";
 import { useMeta } from "@/lib/meta";
 import type { Candidate } from "@/lib/types";
@@ -32,7 +33,7 @@ function Card({ film, onDecide, leaving }: { film: Candidate; onDecide: (v: Verd
     : `translateX(${dx}px) rotate(${dx / 22}deg)`;
   return (
     <div
-      className="absolute inset-0 cursor-grab touch-pan-y select-none [-webkit-touch-callout:none] overflow-hidden rounded-xl bg-velvet-800 active:cursor-grabbing"
+      className="absolute inset-0 cursor-grab touch-pan-y [container-type:inline-size] select-none [-webkit-touch-callout:none] overflow-hidden rounded-xl bg-velvet-800 active:cursor-grabbing"
       style={{ transform, opacity: leaving ? 0 : 1, transition: start.current ? "none" : "transform 0.24s ease-out, opacity 0.24s" }}
       onPointerDown={(e) => {
         if ((e.target as HTMLElement).closest("button") || leaving) return;
@@ -53,9 +54,9 @@ function Card({ film, onDecide, leaving }: { film: Candidate; onDecide: (v: Verd
     >
       <Poster film={film} meta={meta} eager titled={false} sizes="(min-width: 640px) 380px, 88vw" className="h-full w-full !rounded-none" />
       <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-velvet-950 from-35% via-velvet-950/90 via-70% to-transparent p-5 pb-3 pt-16">
-        <h2 className="text-[2.25rem] leading-[0.95]">{film.title}</h2>
+        <h2 className="text-[clamp(1.5rem,16cqw,2.25rem)] leading-[0.95]">{film.title}</h2>
         <p className="mt-1 text-sm font-medium">{factsOf(film.year, meta)}</p>
-        {film.reasons[0] && <p className="mt-1 text-sm text-dust">{film.reasons[0]}</p>}
+        {film.reasons[0] && <p className="mt-1 text-sm text-dust [@container(max-width:13rem)]:hidden">{film.reasons[0]}</p>}
         <button type="button" className="btn-text" onClick={() => open(film, meta)}>
           Details
         </button>
@@ -74,10 +75,9 @@ export function Match() {
   const [source, setSource] = useSource(4);
   const deal = useDeal(source, 40);
   const [deck, setDeck] = useState<Candidate[]>([]);
-  const [history, setHistory] = useState<{ film: Candidate; verdict: Verdict }[]>([]);
+  const [history, setHistory] = useState<{ film: Candidate; verdict: Verdict; kept: boolean }[]>([]);
   const [saved, setSaved] = useState<Candidate[]>([]);
   const [leaving, setLeaving] = useState<Verdict | null>(null);
-  const [sure, setSure] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   useEffect(() => {
@@ -105,9 +105,10 @@ export function Match() {
     buzz(verdict === "yes" ? [15, 30, 15] : 10);
     setLeaving(verdict);
     timer.current = setTimeout(() => {
-      if (verdict === "yes" && !saved.some((s) => s.slug === film.slug)) keep([film, ...saved]);
+      const kept = verdict === "yes" && !saved.some((s) => s.slug === film.slug);
+      if (kept) keep([film, ...saved]);
       setDeck((d) => (verdict === "maybe" ? [...d.slice(1), film] : d.slice(1)));
-      setHistory((h) => [...h, { film, verdict }]);
+      setHistory((h) => [...h, { film, verdict, kept }]);
       setLeaving(null);
     }, 230);
   };
@@ -115,7 +116,7 @@ export function Match() {
     const last = history.at(-1);
     if (!last || leaving) return;
     setDeck((d) => [last.film, ...d.filter((f) => f.slug !== last.film.slug)]);
-    if (last.verdict === "yes") keep(saved.filter((s) => s.slug !== last.film.slug));
+    if (last.kept) keep(saved.filter((s) => s.slug !== last.film.slug));
     setHistory((h) => h.slice(0, -1));
   };
 
@@ -175,17 +176,9 @@ export function Match() {
             <div className="mb-4 flex items-center justify-between">
               <h2 className="h2">Keepers</h2>
               {saved.length > 0 && (
-                <button
-                  type="button"
-                  className="btn-text"
-                  onClick={() => {
-                    if (sure) keep([]);
-                    setSure(!sure);
-                  }}
-                  onBlur={() => setSure(false)}
-                >
-                  {sure ? "Yes, clear them all" : "Clear all"}
-                </button>
+                <AskTwice sure="Yes, clear them all" onYes={() => keep([])}>
+                  Clear all
+                </AskTwice>
               )}
             </div>
             {saved.length === 0 ? (

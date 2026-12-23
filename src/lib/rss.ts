@@ -34,7 +34,8 @@ export async function fetchFeed(username: string): Promise<{ films: FilmRow[] }>
   }
   if (!res.ok) throw new FeedError("Letterboxd turned the request away. Try again in a few minutes.", 502);
 
-  const doc = new XMLParser({ ignoreAttributes: true, parseTagValue: false }).parse(await res.text());
+  // Letterboxd writes an apostrophe as &#039;, which the reader leaves alone unless it's told.
+  const doc = new XMLParser({ ignoreAttributes: true, parseTagValue: false, htmlEntities: true }).parse(await res.text());
   const items: RssItem[] = [doc?.rss?.channel?.item ?? []].flat();
 
   const films: FilmRow[] = [];

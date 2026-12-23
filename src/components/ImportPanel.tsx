@@ -58,13 +58,14 @@ export function ImportPanel({ sample = false, onDone }: { sample?: boolean; onDo
   return (
     <div className="grid grid-cols-1 gap-4 md:grid-cols-[1.35fr_1fr] md:gap-5">
       {!real && (
-        <div className="if-ios-tab panel md:col-span-2">
+        // Until the films have loaded, `real` can't tell, so go by the mark set before first paint.
+        <div className={`${profile ? "" : "if-new "}if-ios-tab panel md:col-span-2`}>
           <h2 className="h2">Put it on your Home Screen first</h2>
           <p className="mt-2 text-dust">
             Safari can clear a site you haven&apos;t opened for a while. The app on your Home Screen keeps its own films, so bring them in there, not here.
           </p>
           <ol className="mt-4 list-decimal space-y-1.5 pl-5 marker:text-dust">
-            <li>Get your export, using the link below. If your phone shows no export button, do it on a computer and send yourself the ZIP.</li>
+            <li>Get your export, using the link below. If your phone shows no export button, do it on a computer, send yourself the ZIP and save it in Files, under Downloads.</li>
             <li>Come back to this page and tap Share (it may be behind the &hellip; button), then Add to Home Screen. Leave Open as Web App on.</li>
             <li>Open the new icon and choose your ZIP there.</li>
           </ol>
@@ -89,6 +90,7 @@ export function ImportPanel({ sample = false, onDone }: { sample?: boolean; onDo
           </li>
           <li>
             Choose the ZIP below. No need to unzip it.<span className="if-ios"> It&apos;s in Files, under Downloads.</span>
+            <span className="hidden md:inline"> If your Mac has already unzipped it, right-click the folder, choose Compress and use the new ZIP.</span>
           </li>
         </ol>
         <input

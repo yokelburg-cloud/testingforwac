@@ -10,7 +10,7 @@ import { Avatar } from "@/components/Avatar";
 import { NeedsLibrary } from "@/components/NeedsLibrary";
 import { PosterCard } from "@/components/Poster";
 import { YouTabs } from "@/components/StatsTabs";
-import { AskFirst, ErrorNote, Shown, Spinner } from "@/components/ui";
+import { AskFirst, AskTwice, ErrorNote, Shown, Spinner } from "@/components/ui";
 import { squarePhoto } from "@/lib/avatar";
 import { iosMode } from "@/lib/ios";
 import { Replaces, useLibrary, type Friend } from "@/lib/library";
@@ -205,7 +205,6 @@ function Friends({ friends }: { friends: Friend[] }) {
 function FriendRow({ friend, onRemove }: { friend: Friend; onRemove: () => void }) {
   const s = useMemo(() => computeSnapshot(friend.films), [friend.films]);
   const build = useMemo(() => movieBuffProfile(friend.films), [friend.films]);
-  const [sure, setSure] = useState(false);
   return (
     <li className="rounded-lg bg-velvet-900">
       <details className="group">
@@ -244,9 +243,9 @@ function FriendRow({ friend, onRemove }: { friend: Friend; onRemove: () => void 
                 Their Letterboxd <ExternalLink className="h-4 w-4" aria-hidden />
               </a>
             )}
-            <button type="button" className="btn-text" onClick={() => (sure ? onRemove() : setSure(true))} onBlur={() => setSure(false)}>
-              {sure ? `Yes, remove ${friend.username}` : "Remove"}
-            </button>
+            <AskTwice sure={`Yes, remove ${friend.username}`} onYes={onRemove}>
+              Remove
+            </AskTwice>
           </div>
         </div>
       </details>
@@ -317,7 +316,8 @@ function LibraryTools() {
             // From an iPhone's Home Screen a download takes over the app, with no way back. Nothing may be awaited before share().
             if (iosMode() === "app" && navigator.canShare?.({ files: [backup] })) {
               navigator.share({ files: [backup] }).catch((e: Error) => {
-                if (e.name !== "AbortError") setError("The share sheet didn't open. Tap Save a backup again.");
+                // Closed again, or tapped twice while it was opening. Neither went wrong.
+                if (!["AbortError", "InvalidStateError"].includes(e.name)) setError("The share sheet didn't open. Tap Save a backup again.");
               });
               return;
             }
@@ -371,7 +371,7 @@ function LibraryTools() {
       <div className="mt-6 border-t border-velvet-700 pt-4">
         {sure ? (
           <div className="flex flex-wrap items-center gap-3">
-            <p className="w-full sm:w-auto sm:pr-3">This deletes your library, friends and saved films from this device. Your Letterboxd account isn&apos;t touched.</p>
+            <p className="w-full sm:w-auto sm:pr-3">This deletes the library, friends and saved films kept here. Your Letterboxd account isn&apos;t touched.<span className="if-ios"> Safari and the app on your Home Screen each keep their own copy, so if you&apos;ve used both, delete it in both.</span></p>
             <button
               type="button"
               className="btn-quiet !bg-curtain"

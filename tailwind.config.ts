@@ -1,4 +1,5 @@
 import type { Config } from "tailwindcss";
+import plugin from "tailwindcss/plugin";
 
 const config: Config = {
   content: ["./src/**/*.{ts,tsx}"],
@@ -22,11 +23,12 @@ const config: Config = {
         sm: ["0.9375rem", "1.4rem"],
       },
       maxWidth: { page: "77.5rem" },
-      // `short`: a phone with little height to spare, such as any iPhone while Safari's bars are showing.
-      screens: { xs: "420px", short: { raw: "(max-width: 639px) and (max-height: 700px)" } },
+      // Plain widths only. Any other kind of screen here switches off every min-[…] rule in the app.
+      screens: { xs: "420px" },
     },
   },
-  plugins: [],
+  // `short`: a phone with little height to spare, such as any iPhone while Safari's bars are showing. Marked in layout.tsx.
+  plugins: [plugin(({ addVariant }) => addVariant("short", "@media (max-width: 639px) { html[data-short] & }"))],
 };
 
 export default config;

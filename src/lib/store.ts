@@ -45,6 +45,9 @@ async function run<T>(mode: IDBTransactionMode, act: (s: IDBObjectStore) => IDBR
 
 export const kvGet = <T>(key: string) => run<T | undefined>("readonly", (s) => s.get(key));
 export const kvSet = (key: string, value: unknown) => run("readwrite", (s) => s.put(value, key));
+/** Several at once: all of them are kept, or none. */
+export const kvSetAll = (all: Record<string, unknown>) =>
+  run("readwrite", (s) => Object.entries(all).map(([key, value]) => s.put(value, key)).at(-1)!);
 export const kvDelete = (key: string) => run("readwrite", (s) => s.delete(key));
 /**
  * Read and write in one step, so two changes at once, or two tabs, can't undo

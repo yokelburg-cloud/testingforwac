@@ -31,6 +31,8 @@ const nextConfig = {
   env: { LN_DESIGN: designOf(["src/components", "src/app/globals.css", "tailwind.config.ts"]) },
   // The styles are small. In the page itself, they save a round trip before anything shows.
   experimental: { inlineCss: true },
+  // JSZip's own browser file. The default one brings along stand-ins for parts of Node, at twice the size.
+  turbopack: { resolveAlias: { jszip: "jszip/dist/jszip.min.js" } },
   reactStrictMode: true,
   poweredByHeader: false,
   async headers() {

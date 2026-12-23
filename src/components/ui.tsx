@@ -1,7 +1,7 @@
 "use client";
 
 import { CircleAlert, LoaderCircle } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export function Segmented<T extends string>({
   label,
@@ -77,6 +77,28 @@ export function AskFirst({ text, onYes, onNo }: { text: string; onYes: () => voi
         </button>
       </div>
     </div>
+  );
+}
+
+/** A button for things that can't be undone: it wants a second tap. It backs down by itself, as Safari doesn't notice a tap elsewhere. */
+export function AskTwice({ sure, onYes, children }: { sure: string; onYes: () => void; children: React.ReactNode }) {
+  const [asked, setAsked] = useState(false);
+  useEffect(() => {
+    const t = asked ? setTimeout(() => setAsked(false), 6000) : undefined;
+    return () => clearTimeout(t);
+  }, [asked]);
+  return (
+    <button
+      type="button"
+      className="btn-text"
+      onClick={() => {
+        if (asked) onYes();
+        setAsked(!asked);
+      }}
+      onBlur={() => setAsked(false)}
+    >
+      {asked ? sure : children}
+    </button>
   );
 }
 

@@ -30,13 +30,13 @@ export default function AboutPage() {
           <ul className="list-disc space-y-1.5 pl-5 marker:text-dust">
             <li>Film titles and years go to this site&apos;s server, which looks up posters, running times and genres on TMDB.</li>
             <li>To suggest something new, up to three films you love and your average score for each genre go to the same place. So does what you type when you search.</li>
-            <li>If you add a username, the server reads that person&apos;s public Letterboxd diary feed.</li>
+            <li>Your Letterboxd username, typed or found in your export, goes there too, so the server can check your public diary feed for new films. If you add a friend by username, it reads their feed too.</li>
             <li>Posters load straight from TMDB.</li>
           </ul>
           <p>
-            The server keeps copies of TMDB&apos;s answers, to save asking twice, but nothing about who asked. The app has no ads, tracking or analytics of its own. Vercel, which hosts it, can see your device&apos;s internet address and what it asks for, as any website&apos;s host can.
+            The server keeps copies of TMDB&apos;s answers, to save asking twice, but not who asked. To stop anyone overloading it, it counts recent requests from each internet address, in memory only. The app has no ads, tracking or analytics of its own. Vercel, which hosts it, can see your device&apos;s internet address and what it asks for, as any website&apos;s host can.
           </p>
-          <p>To remove everything, open You and choose Delete my library, or clear this site&apos;s data in your browser.</p>
+          <p>To remove everything, open You and choose Delete my library, or clear this site&apos;s data in your browser.<span className="if-ios"> Safari and the app on your Home Screen each keep their own copy, so if you&apos;ve used both, do it in both.</span></p>
         </section>
         <section className="space-y-3">
           <h2 className="h2">Trailers</h2>
@@ -49,7 +49,7 @@ export default function AboutPage() {
         <section className="space-y-3">
           <h2 className="h2">How it chooses</h2>
           <p>
-            Your ratings set the tone. If you score thrillers half a star above your average, thrillers move up. Films that have just gone on your watchlist get a nudge, so do well-reviewed ones, and there&apos;s a little luck so tomorrow&apos;s pick isn&apos;t today&apos;s. It&apos;s all simple sums that run on your device. There&apos;s no AI in it.
+            Your ratings set the tone. If you score thrillers half a star above your average, thrillers move up. Films that have just gone on your watchlist get a nudge, so do well-reviewed ones, and there&apos;s a little luck so tomorrow&apos;s pick isn&apos;t today&apos;s. It&apos;s all simple sums. There&apos;s no AI in it.
           </p>
         </section>
         <section className="space-y-3">
