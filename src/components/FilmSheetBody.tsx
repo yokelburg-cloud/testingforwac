@@ -10,7 +10,7 @@ import { ErrorNote } from "@/components/ui";
 import { minutes } from "@/lib/filters";
 import { GENRE_NAMES } from "@/lib/genres";
 import { useLibrary } from "@/lib/library";
-import { seedMeta, useMeta } from "@/lib/meta";
+import { findFilm, seedMeta, useMeta } from "@/lib/meta";
 import { setTonight } from "@/lib/tonight";
 import { letterboxdUrl, posterSrc, stillSrc, STREMIO_SEARCH_URL, type FilmDetails, type FilmMeta, type FilmRef, type Provider } from "@/lib/types";
 
@@ -52,8 +52,8 @@ export default function FilmSheetBody({
   const router = useRouter();
   const ref = useRef<HTMLDialogElement>(null);
   const { index } = useLibrary();
-  const mine = index.get(film.slug);
   const meta = useMeta(film, known);
+  const mine = findFilm(index, { ...film, meta });
   const [details, setDetails] = useState<FilmDetails | null>(cache.get(film.slug) ?? null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);

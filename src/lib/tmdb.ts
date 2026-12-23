@@ -61,6 +61,7 @@ export interface TmdbMovie {
   poster_path?: string | null;
   backdrop_path?: string | null;
   runtime?: number | null;
+  belongs_to_collection?: { id: number } | null;
 }
 
 export const yearOf = (m: { release_date?: string }) => Number(m.release_date?.slice(0, 4)) || null;
@@ -112,9 +113,11 @@ export async function resolveMovie(title: string, year: number | null): Promise<
   return wider[0] ?? first[0] ?? null;
 }
 
-/** Runtime isn't in search results, so it takes a second lookup. */
+/** A film's own entry. Its running time and series aren't in search results, so they take this second lookup. */
+export const movieById = (id: number) => tmdbGet<TmdbMovie>(`/movie/${id}`);
+
 export async function runtimeOf(id: number): Promise<number | null> {
-  return (await tmdbGet<TmdbMovie>(`/movie/${id}`))?.runtime || null;
+  return (await movieById(id))?.runtime || null;
 }
 
 /** Run work over a list with a cap on how many run at once. */

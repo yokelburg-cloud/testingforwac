@@ -16,7 +16,8 @@ import { buzz } from "@/lib/haptics";
 import { EARLY_WORDS, FACTS_CLASS, HERO_KEY, titleClass, WHY_CLASS, type SavedHero } from "@/lib/hero";
 import { closeKeyboard } from "@/lib/ios";
 import { useLibrary } from "@/lib/library";
-import { metaOf, seedMeta, useMeta, usePendingLookups } from "@/lib/meta";
+import { findFilm, metaOf, seedMeta, useMeta, usePendingLookups } from "@/lib/meta";
+import { deriveSlug } from "@/lib/slug";
 import { setTonight, useTonight } from "@/lib/tonight";
 import type { Candidate, RuntimeCap, TonightFilters } from "@/lib/types";
 
@@ -170,11 +171,14 @@ function Picker() {
 
   return (
     <>
-      <Auditorium still={meta?.backdrop} loading={checking || (pick !== null && meta === undefined)} curtain>
+      <Auditorium still={meta?.backdrop} loading={checking || (pick !== null && meta === undefined)} curtain className={tonight ? "has-reminder" : ""}>
         {tonight && (
-          <Link href="/tonight" className="mb-5 flex min-h-11 w-fit max-w-full items-center gap-2 rounded-md bg-velvet-950/85 px-4 py-2 font-medium">
+          <Link href="/tonight" className="mb-5 flex min-h-11 w-fit max-w-full items-center gap-2.5 rounded-md bg-velvet-950/85 px-4 py-2 font-medium leading-snug short:mb-3">
             <Ticket className="h-5 w-5 shrink-0 text-ticket" aria-hidden />
-            <span className="truncate">Tonight you&apos;re watching {tonight.title}</span>
+            {/* On a phone the film gets a line of its own, so its name isn't cut short. */}
+            <span className="min-w-0 text-balance break-words">
+              <span className="block text-sm text-dust sm:inline sm:text-base sm:text-screen">Tonight you&apos;re watching</span> {tonight.title}
+            </span>
           </Link>
         )}
 
@@ -394,7 +398,8 @@ function Describe() {
       const ids = new Set(json.ids);
       const mine = new Map<string, Candidate>();
       for (const f of films) {
-        const m = metaOf(f.film_slug);
+        // Until its own details are in, they may only be here under TMDB's year, often the one after.
+        const m = metaOf(f.film_slug) ?? (f.year ? metaOf(deriveSlug(f.title, f.year + 1)) : null);
         if (f.entry_type === "watchlist" && !index.get(f.film_slug)?.seen && m && ids.has(m.id)) {
           mine.set(f.film_slug, { slug: f.film_slug, title: f.title, year: f.year, score: 0, reasons: [], seen: false, uri: f.uri, meta: m });
         }
@@ -404,7 +409,7 @@ function Describe() {
         understood: json.understood,
         ignored: json.ignored,
         mine: [...mine.values()],
-        fresh: json.films.filter((f) => !index.has(f.slug)).slice(0, 12),
+        fresh: json.films.filter((f) => !findFilm(index, f)).slice(0, 12),
       });
     } catch (e) {
       setError(e instanceof Error ? e.message : "That didn't work. Try again.");

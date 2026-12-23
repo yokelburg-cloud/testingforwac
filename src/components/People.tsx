@@ -9,7 +9,7 @@ import { CinemaTabs } from "@/components/StatsTabs";
 import { ErrorNote, Segmented, Spinner } from "@/components/ui";
 import { closeKeyboard } from "@/lib/ios";
 import { useLibrary } from "@/lib/library";
-import { seedMeta } from "@/lib/meta";
+import { findFilm, seedMeta } from "@/lib/meta";
 import { posterSrc, type PersonFilm, type PersonSummary } from "@/lib/types";
 
 const IDEAS = ["Greta Gerwig", "Bong Joon Ho", "Florence Pugh", "Denis Villeneuve"];
@@ -160,8 +160,8 @@ function Filmography({ id, back }: { id: string; back: string }) {
   }, [data]);
   const mode = role ?? (data?.person.role === "Director" && groups.directed.length > 0 ? "director" : groups.acted.length > 0 ? "actor" : "director");
   const films = mode === "director" ? groups.directed : groups.acted;
-  const seen = films.filter((f) => index.get(f.slug)?.seen);
-  const listed = show === "seen" ? seen : show === "unseen" ? films.filter((f) => !index.get(f.slug)?.seen) : films;
+  const seen = films.filter((f) => findFilm(index, f)?.seen);
+  const listed = show === "seen" ? seen : show === "unseen" ? films.filter((f) => !findFilm(index, f)?.seen) : films;
 
   return (
     <div className="page !pt-4 md:!pt-8">

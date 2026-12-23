@@ -93,6 +93,20 @@ export function tasteReasons(meta: FilmMeta | null | undefined, year: number | n
   return out;
 }
 
+/**
+ * One film from each series, so sequels can't fill a row. It's the earliest one
+ * here, in the place the best of them earned: a Map keeps its first position.
+ */
+export function onePerSeries(films: Candidate[]): Candidate[] {
+  const kept = new Map<string | number, Candidate>();
+  for (const f of films) {
+    const key = f.series?.id ?? f.slug;
+    const held = kept.get(key);
+    if (!held || (f.series && held.series && f.series.released < held.series.released)) kept.set(key, f);
+  }
+  return [...kept.values()];
+}
+
 const monthYear = (iso: string) =>
   new Date(`${iso}T12:00:00`).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
 

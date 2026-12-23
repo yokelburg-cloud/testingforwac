@@ -12,8 +12,8 @@ import { useMeta } from "@/lib/meta";
 import type { Candidate } from "@/lib/types";
 
 const KEY = "ln-match-saved";
-/** What's kept is the film itself. Its TMDB details are looked up again, as they mustn't be stored for good. */
-const bare = ({ meta: _, ...film }: Candidate): Candidate => film;
+/** Only which film it is gets kept. The rest comes from TMDB, whose details mustn't be stored for good. */
+const bare = ({ slug, title, year }: Candidate): Candidate => ({ slug, title, year, score: 0, reasons: [], seen: false });
 /** The card is as big as the height allows, so the buttons under it stay clear of the tabs. */
 const PHONE_CARD =
   "max-w-[clamp(10rem,(100svh-23rem-env(safe-area-inset-bottom))*0.6667,24rem)] short:max-w-[clamp(10rem,(100svh-20rem-env(safe-area-inset-bottom))*0.6667,24rem)]";

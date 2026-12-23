@@ -4,7 +4,7 @@ import { CATALOG } from "@/lib/catalog";
 import { eraDates, fits, inEra, MOOD_GENRES, RUNTIME_MAX } from "@/lib/filters";
 import { dailyRoll, tasteReasons, tasteScore, type Taste } from "@/lib/recommend";
 import { deriveSlug } from "@/lib/slug";
-import { getCultKeywordId, mapLimit, resolveMovie, runtimeOf, tmdbGet, tmdbKey, toMeta, yearOf, type TmdbMovie } from "@/lib/tmdb";
+import { getCultKeywordId, mapLimit, movieById, resolveMovie, tmdbGet, tmdbKey, toMeta, yearOf, type TmdbMovie } from "@/lib/tmdb";
 import type { Candidate, FilmRef, TonightFilters } from "@/lib/types";
 
 /**
@@ -113,7 +113,9 @@ export async function discover(
 
   const top = [...best.values()].sort((a, b) => b.score - a.score).slice(0, 36);
   await mapLimit(top, 18, async (c) => {
-    c.meta!.runtime = await runtimeOf(c.meta!.id);
+    const film = await movieById(c.meta!.id);
+    c.meta!.runtime = film?.runtime || null;
+    if (film?.belongs_to_collection) c.series = { id: film.belongs_to_collection.id, released: film.release_date || "9999" };
   });
   return top.filter((c) => !max || !c.meta!.runtime || c.meta!.runtime <= max);
 }

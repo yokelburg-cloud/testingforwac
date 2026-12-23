@@ -81,6 +81,8 @@ export interface Candidate extends FilmRef {
   discovery?: boolean;
   uri?: string | null;
   meta?: FilmMeta;
+  /** The series it's part of, by TMDB's id, and its release date, which gives its place there. */
+  series?: { id: number; released: string };
 }
 
 export interface Provider {

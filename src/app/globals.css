@@ -160,6 +160,14 @@
     mask-composite: intersect;
   }
 }
+/* On a short phone tonight's reminder takes its room from the picture, so the buttons below stay in sight.
+   layout.tsx marks the waiting screen when there's a ticket, so the picture arrives at the same height. */
+@media (max-width: 639px) and (orientation: portrait) {
+  html[data-short][data-ticket] #early-still,
+  html[data-short] .has-reminder .still {
+    max-height: calc(min(44svh, 75vw) - 4.5rem);
+  }
+}
 .still-blank {
   background: radial-gradient(80% 90% at 50% 40%, #fff1ec, #f0cfc9);
 }

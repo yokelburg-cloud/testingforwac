@@ -5,7 +5,7 @@ import { useState } from "react";
 
 import { useFilmSheet } from "@/components/FilmSheet";
 import { useLibrary } from "@/lib/library";
-import { useMeta } from "@/lib/meta";
+import { findFilm, useMeta } from "@/lib/meta";
 import { useNear } from "@/lib/near";
 import { posterSrc, type FilmMeta, type FilmRef } from "@/lib/types";
 
@@ -81,7 +81,7 @@ export function PosterCard({
 }) {
   const { open } = useFilmSheet();
   const { index } = useLibrary();
-  const known = status ? index.get(film.slug) : undefined;
+  const known = status ? findFilm(index, { ...film, meta }) : undefined;
   return (
     <button type="button" onClick={() => open(film, meta)} className="group flex w-full flex-col justify-start text-left" style={{ containerType: "inline-size" }}>
       <div className="relative w-full transition-transform duration-200 group-active:scale-[0.97] md:group-hover:-translate-y-1">

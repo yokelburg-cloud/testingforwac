@@ -2,6 +2,7 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 
+import { deriveSlug } from "@/lib/slug";
 import { kvGet, kvSet } from "@/lib/store";
 import type { FilmMeta, FilmRef } from "@/lib/types";
 
@@ -139,6 +140,19 @@ export function requestMeta(films: FilmRef[]) {
 }
 
 export const metaOf = (slug: string): Entry | undefined => cache.get(slug);
+
+/**
+ * What the library holds for a film from TMDB. Letterboxd goes by the premiere and
+ * TMDB by the release, so the same film is often dated a year later there. Another
+ * film can have the same name, so once both are looked up, TMDB's ids have to agree.
+ */
+export function findFilm<T>(index: Map<string, T>, film: FilmRef & { meta?: Entry }): T | undefined {
+  const own = index.get(film.slug);
+  if (own || !film.year || !film.meta) return own;
+  const earlier = deriveSlug(film.title, film.year - 1);
+  const known = cache.get(earlier);
+  return known && known.id !== film.meta.id ? undefined : index.get(earlier);
+}
 
 export function clearMeta() {
   cache.clear();

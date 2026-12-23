@@ -4,8 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { DEFAULT_FILTERS } from "@/lib/filters";
 import { useLibrary } from "@/lib/library";
-import { metaOf, seedMeta, useSettledVersion } from "@/lib/meta";
-import { buildTaste, rankLibrary, type RankOptions, type RankResult, type Taste } from "@/lib/recommend";
+import { findFilm, metaOf, seedMeta, useSettledVersion } from "@/lib/meta";
+import { buildTaste, onePerSeries, rankLibrary, type RankOptions, type RankResult, type Taste } from "@/lib/recommend";
 import type { Candidate, TonightFilters } from "@/lib/types";
 
 export function useTaste(): Taste {
@@ -112,7 +112,8 @@ export function useDiscover(filters: TonightFilters, enabled = true): Discovery 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, enabled, status, attempt]);
 
-  const fresh = useMemo(() => raw.filter((c) => !index.has(c.slug)), [raw, index]);
+  // The library's own films go first, so the one kept from a series is one they haven't logged.
+  const fresh = useMemo(() => onePerSeries(raw.filter((c) => !findFilm(index, c))), [raw, index]);
   return { films: fresh, state, error, retry: useCallback(() => setAttempt((n) => n + 1), []) };
 }
 
