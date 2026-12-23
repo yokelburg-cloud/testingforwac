@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { DealProblem, GameShell, NotEnough, useDeal, useSource, Winner } from "@/components/games/shared";
 import { Poster } from "@/components/Poster";
+import { DEAL_KEY } from "@/lib/early";
 import { buzz } from "@/lib/haptics";
 import type { Candidate } from "@/lib/types";
 
@@ -12,7 +13,7 @@ const LOOPS = 4;
 /** A strip of film runs through the gate and stops on one frame. */
 export function Wheel() {
   const [source, setSource] = useSource(4);
-  const deal = useDeal(source, 14);
+  const deal = useDeal(source, 14, DEAL_KEY);
   const strip = useRef<HTMLDivElement>(null);
   const [spinning, setSpinning] = useState(false);
   const [winner, setWinner] = useState<Candidate | null>(null);
@@ -51,7 +52,7 @@ export function Wheel() {
   if (winner) return <Winner film={winner} line="The reel stopped on" again="Spin again" onAgain={deal.redeal} />;
 
   return (
-    <GameShell title="Spin the Wheel" blurb="Can't face another decision? Let the reel make it." source={source} onSource={setSource}>
+    <GameShell title="Spin the Wheel" blurb="Can't face another decision? Let the reel make it." source={source} onSource={setSource} early>
       <DealProblem deal={deal} />
       {deal.films && films.length < 4 && <NotEnough source={source} onSource={setSource} />}
       {!deal.films && !deal.error && <div className="skeleton h-64 rounded-lg" aria-hidden />}
@@ -64,7 +65,7 @@ export function Wheel() {
                 {Array.from({ length: LOOPS }, () => films)
                   .flat()
                   .map((f, i) => (
-                    <Poster key={i} film={f} meta={f.meta} eager={i < 5} sizes="(min-width: 640px) 180px, 110px" className="w-[7.5rem] shrink-0 !rounded-sm sm:w-44" />
+                    <Poster key={i} film={f} meta={f.meta} eager={i < 5 || spinning} sizes="(min-width: 640px) 180px, 110px" className="w-[7.5rem] shrink-0 !rounded-sm sm:w-44" />
                   ))}
               </div>
             </div>

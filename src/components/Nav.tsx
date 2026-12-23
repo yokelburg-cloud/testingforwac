@@ -1,9 +1,9 @@
 "use client";
 
 import { ChartColumn, Clapperboard, Dices, Ticket, UserRound } from "lucide-react";
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+import { IntentLink } from "@/components/IntentLink";
 import { useLibrary } from "@/lib/library";
 import { APP_NAME } from "@/lib/site";
 
@@ -22,14 +22,14 @@ const TABS = [
 
 function Logo() {
   return (
-    <Link href="/" className="flex min-h-11 shrink-0 items-center gap-2.5" aria-label={`${APP_NAME}, home`}>
+    <IntentLink href="/" className="flex min-h-11 shrink-0 items-center gap-2.5" aria-label={`${APP_NAME}, home`}>
       <svg viewBox="0 0 92 48" className="h-6 w-auto -rotate-6" aria-hidden>
         <path fill="#ffb9c4" d="M0 0h92v14a10 10 0 0 0 0 20v14H0V34a10 10 0 0 0 0-20z" />
         <path stroke="#7d0f22" strokeWidth="4" strokeDasharray="6 6" d="M64 2v44" />
         <path fill="#7d0f22" d="M26 10v28l24-14z" />
       </svg>
       <span className="font-display text-[1.625rem] leading-none">{APP_NAME}</span>
-    </Link>
+    </IntentLink>
   );
 }
 
@@ -45,7 +45,7 @@ export function Nav() {
           <Logo />
           <nav aria-label="Main" className="hidden gap-1 md:flex">
             {TABS.map((t) => (
-              <Link
+              <IntentLink
                 key={t.href}
                 href={t.href}
                 aria-current={active(t) ? "page" : undefined}
@@ -60,7 +60,7 @@ export function Nav() {
                   <t.icon className="h-[1.125rem] w-[1.125rem]" aria-hidden />
                 )}
                 {t.label}
-              </Link>
+              </IntentLink>
             ))}
           </nav>
         </div>
@@ -73,7 +73,7 @@ export function Nav() {
         <ul className="mx-auto grid max-w-lg grid-cols-5">
           {TABS.map((t) => (
             <li key={t.href}>
-              <Link
+              <IntentLink
                 href={t.href}
                 aria-current={active(t) ? "page" : undefined}
                 className={`flex h-16 flex-col items-center justify-center gap-1 text-xs font-medium ${
@@ -84,7 +84,7 @@ export function Nav() {
                   <t.icon className="h-5 w-5" aria-hidden />
                 </span>
                 {t.label}
-              </Link>
+              </IntentLink>
             </li>
           ))}
         </ul>

@@ -11,6 +11,7 @@ export function NeedsLibrary({
   above,
   lede,
   className = "",
+  early = false,
   children,
 }: {
   title: string;
@@ -18,18 +19,24 @@ export function NeedsLibrary({
   above?: React.ReactNode;
   lede?: React.ReactNode;
   className?: string;
+  /** This page keeps its first screen on the device. See lib/early.ts. */
+  early?: boolean;
   children: React.ReactNode;
 }) {
   const { status, startWithSample } = useLibrary();
   if (status === "ready") return children;
   if (status === "loading") {
     return (
-      <div className={`page ${className}`}>
-        {above}
-        <h1 className="h1">{title}</h1>
-        {lede}
-        <div className="skeleton mt-8 h-72 rounded-lg" aria-hidden />
-      </div>
+      <>
+        {/* Keyed, so React swaps these out whole and never recycles them into the real page. */}
+        {early && <div key="early" id="early-page" suppressHydrationWarning dangerouslySetInnerHTML={{ __html: "" }} />}
+        <div key="waiting" className={`page ${className}`}>
+          {above}
+          <h1 className="h1">{title}</h1>
+          {lede}
+          <div className="skeleton mt-8 h-72 rounded-lg" aria-hidden />
+        </div>
+      </>
     );
   }
   return (

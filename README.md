@@ -40,6 +40,10 @@ The Supabase and Gemini variables from earlier versions are no longer used.
 - Every page is built ahead of time and served as a static file, apart from
   Cinemas, which is rebuilt with fresh listings every six hours.
 - `src/lib/hero.ts` puts today's film in the very first paint, before the app's code has loaded.
+- `src/lib/early.ts` does the same for Stats, You and Spin the Wheel: their first screens are drawn
+  ahead of time and kept on the device. They're redrawn when the library or the design changes.
+- `src/lib/near.ts` holds posters back until they're about to be seen, and tabs fetch their page
+  when you reach for them.
 - `src/lib/library.tsx` holds the library, saved in the browser's IndexedDB.
 - `src/lib/import.ts` reads the export ZIP in the browser. The file is never uploaded.
 - `src/app/api/*` are small, rate-limited routes that look things up on TMDB and read public

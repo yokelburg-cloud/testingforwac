@@ -3,7 +3,7 @@
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { Auditorium } from "@/components/Auditorium";
 import { useFilmSheet } from "@/components/FilmSheet";
@@ -34,7 +34,7 @@ export function useSource(needs: number): [PoolSource, (s: PoolSource) => void] 
   const { status, index } = useLibrary();
   const [source, setSource] = useState<PoolSource>("watchlist");
   const chosen = useRef(false);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (status !== "ready" || chosen.current) return;
     chosen.current = true;
     let list = 0;
@@ -50,8 +50,23 @@ export interface Deal {
   redeal: () => void;
 }
 
-/** Deal some films at random from a pile. The hand stays put until redealt. */
-export function useDeal(source: PoolSource, count: number): Deal {
+/** The hand a saved first screen was drawn with, so the real page opens on the same films. */
+function savedHand(key: string, source: PoolSource, pool: Candidate[], count: number): Candidate[] | null {
+  try {
+    const saved: { source: PoolSource; slugs: string[] } | null = JSON.parse(localStorage.getItem(key) ?? "null");
+    if (saved?.source !== source) return null;
+    const films = saved.slugs.map((s) => pool.find((f) => f.slug === s)).filter((f): f is Candidate => Boolean(f));
+    return films.length === count ? films : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Deal some films at random from a pile. The hand stays put until redealt.
+ * With `keep`, the first hand is remembered under that name.
+ */
+export function useDeal(source: PoolSource, count: number, keep?: string): Deal {
   const { status } = useLibrary();
   const pool = usePool(source);
   const latest = useRef(pool.films);
@@ -59,11 +74,19 @@ export function useDeal(source: PoolSource, count: number): Deal {
   const [hand, setHand] = useState<{ source: PoolSource; films: Candidate[] } | null>(null);
   const [round, setRound] = useState(0);
   const ready = status === "ready" && !pool.loading && !pool.error;
-  useEffect(() => {
+  // Before paint, so the films never blink out while a saved first screen hands over.
+  useLayoutEffect(() => {
     if (!ready) return;
+    const known = keep && round === 0 ? savedHand(keep, source, latest.current, count) : null;
     // Draw from the best sixty, so a game never offers something you'd hate.
-    setHand({ source, films: shuffle(latest.current.slice(0, Math.max(60, count))).slice(0, count) });
-  }, [ready, source, round, count]);
+    const films = known ?? shuffle(latest.current.slice(0, Math.max(60, count))).slice(0, count);
+    if (keep && !known && round === 0) {
+      try {
+        localStorage.setItem(keep, JSON.stringify({ source, slugs: films.map((f) => f.slug) }));
+      } catch {}
+    }
+    setHand({ source, films });
+  }, [ready, source, round, count, keep]);
   return {
     films: ready && hand?.source === source ? hand.films : null,
     error: pool.error,
@@ -81,6 +104,7 @@ export function GameShell({
   onSource,
   controls,
   compact = false,
+  early = false,
   children,
 }: {
   title: string;
@@ -90,6 +114,8 @@ export function GameShell({
   controls?: React.ReactNode;
   /** Drop the blurb on phones, for games that need the height. */
   compact?: boolean;
+  /** Keep the first screen on the device. See lib/early.ts. */
+  early?: boolean;
   children: React.ReactNode;
 }) {
   const back = (
@@ -99,7 +125,7 @@ export function GameShell({
   );
   const lede = <p className={`lede mt-2.5 ${compact ? "hidden sm:block" : ""}`}>{blurb}</p>;
   return (
-    <NeedsLibrary title={title} above={back} lede={lede} className="!pt-4 md:!pt-8">
+    <NeedsLibrary title={title} above={back} lede={lede} className="!pt-4 md:!pt-8" early={early}>
       <div className="page !pt-4 md:!pt-8">
         {back}
         <div className="mb-7 flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">

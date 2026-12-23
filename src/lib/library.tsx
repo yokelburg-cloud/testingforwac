@@ -126,8 +126,8 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
   }, [save]);
 
   useEffect(() => {
-    void loadMeta();
-    Promise.all([kvGet<Saved>("library"), kvGet<Friend[]>("friends")])
+    // Film details come along too, so posters are there from the first render.
+    Promise.all([kvGet<Saved>("library"), kvGet<Friend[]>("friends"), loadMeta()])
       .then(([lib, pals]) => {
         if (pals) {
           friendsRef.current = pals;

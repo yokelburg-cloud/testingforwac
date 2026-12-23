@@ -229,6 +229,11 @@ html[data-curtain] .tab-curtain {
 
 /* Whether this device has a library is known before first paint (see
    layout.tsx), so returning viewers never see the welcome page flash by. */
+/* A saved first screen stands in for the waiting one. See lib/early.ts. */
+#early-page:not(:empty) + .page {
+  display: none;
+}
+
 html[data-library="yes"] .if-new,
 html:not([data-library="yes"]) .if-returning {
   display: none;

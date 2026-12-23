@@ -20,7 +20,7 @@ const nf = (n: number) => n.toLocaleString("en-GB");
 
 export function Profile() {
   return (
-    <NeedsLibrary title="You" above={<YouTabs />}>
+    <NeedsLibrary title="You" above={<YouTabs />} early>
       <Body />
     </NeedsLibrary>
   );

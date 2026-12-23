@@ -34,10 +34,16 @@ export function FilmSheetProvider({ children }: { children: React.ReactNode }) {
     if (window.history.state?.filmSheet) window.history.back();
   }, []);
 
-  // Fetch the sheet's code once the page is idle, so the first tap is instant.
+  // Fetch the sheet's code at the first sign of use, so it's there by the time a film is tapped.
   useEffect(() => {
-    const t = setTimeout(() => void import("@/components/FilmSheetBody"), 2500);
-    return () => clearTimeout(t);
+    const signs = ["pointermove", "pointerdown", "scroll", "keydown"] as const;
+    const stop = () => signs.forEach((s) => window.removeEventListener(s, fetchIt, true));
+    const fetchIt = () => {
+      stop();
+      void import("@/components/FilmSheetBody");
+    };
+    signs.forEach((s) => window.addEventListener(s, fetchIt, { capture: true, passive: true }));
+    return stop;
   }, []);
 
   return (

@@ -6,6 +6,7 @@ import { useState } from "react";
 import { useFilmSheet } from "@/components/FilmSheet";
 import { useLibrary } from "@/lib/library";
 import { useMeta } from "@/lib/meta";
+import { useNear } from "@/lib/near";
 import { posterSrc, type FilmMeta, type FilmRef } from "@/lib/types";
 
 /** A film's poster. Looks its own picture up, and draws a title card if there isn't one. */
@@ -25,10 +26,11 @@ export function Poster({
 }) {
   const meta = useMeta(film, known);
   const [failed, setFailed] = useState(false);
+  const [box, near] = useNear(eager);
   const path = failed ? null : meta?.poster;
   return (
-    <div className={`relative aspect-[2/3] overflow-hidden rounded-md bg-velvet-800 ${className}`}>
-      {path ? (
+    <div ref={box} className={`relative aspect-[2/3] overflow-hidden rounded-md bg-velvet-800 ${className}`}>
+      {path && !near ? null : path ? (
         // TMDB already serves these at set sizes from a CDN, so an image proxy
         // would only add a hop.
         // eslint-disable-next-line @next/next/no-img-element
@@ -39,8 +41,8 @@ export function Poster({
           width={342}
           height={513}
           alt=""
-          loading={eager ? "eager" : "lazy"}
-          decoding="async"
+          // In step with the first-paint copy it takes over from, so it never blinks.
+          decoding={eager ? "sync" : "async"}
           draggable={false}
           onError={() => setFailed(true)}
           className="h-full w-full object-cover"

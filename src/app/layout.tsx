@@ -1,9 +1,11 @@
 import type { Metadata, Viewport } from "next";
 import { Instrument_Sans, League_Gothic } from "next/font/google";
 
+import { EarlyKeeper } from "@/components/EarlyKeeper";
 import { FilmSheetProvider } from "@/components/FilmSheet";
 import { Footer } from "@/components/Footer";
 import { Nav } from "@/components/Nav";
+import { EARLY_PAGE_SCRIPT } from "@/lib/early";
 import { EARLY_SCRIPT, HERO_KEY } from "@/lib/hero";
 import { LibraryProvider } from "@/lib/library";
 import { APP_DESCRIPTION, APP_NAME } from "@/lib/site";
@@ -38,7 +40,7 @@ export const viewport: Viewport = {
  * Runs before anything is painted. Marks whether this device has a library, so
  * the right page shows first, and starts loading tonight's picture early.
  */
-const BOOT = `try{var d=document,l=localStorage;if(l.getItem("ln-has-library")){d.documentElement.dataset.library="yes";
+const BOOT = `try{var d=document,l=localStorage;if(l.getItem("ln-has-library")){d.documentElement.dataset.library="yes";${EARLY_PAGE_SCRIPT}
 var h=JSON.parse(l.getItem("${HERO_KEY}")||"null");if(h&&h.day===new Date().toDateString()&&location.pathname==="/"){${EARLY_SCRIPT}}}
 if(!sessionStorage.getItem("ln-curtain")){sessionStorage.setItem("ln-curtain","1");d.documentElement.dataset.curtain="yes"}}catch(e){}`;
 
@@ -63,6 +65,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               {children}
             </main>
             <Footer />
+            <EarlyKeeper />
           </FilmSheetProvider>
         </LibraryProvider>
       </body>
