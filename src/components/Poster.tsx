@@ -16,12 +16,15 @@ export function Poster({
   // A touch under the real 31vw, so 3x phones take the 342px file and not one twice the weight.
   sizes = "(min-width: 768px) 180px, 26vw",
   eager = false,
+  titled = true,
   className = "",
 }: {
   film: FilmRef;
   meta?: FilmMeta | null;
   sizes?: string;
   eager?: boolean;
+  /** Whether the title card names the film. Off where the name is written over it. */
+  titled?: boolean;
   className?: string;
 }) {
   const meta = useMeta(film, known);
@@ -49,7 +52,7 @@ export function Poster({
         />
       ) : meta === undefined && !failed ? (
         <div className="skeleton h-full w-full" />
-      ) : (
+      ) : !titled ? null : (
         <div className="flex h-full flex-col justify-between bg-screen p-[9%] text-ticket-ink">
           <span className="line-clamp-5 break-words font-display text-[clamp(1.1rem,15cqw,2.4rem)] leading-[0.95]">{film.title}</span>
           <span className="text-xs font-medium">{film.year}</span>

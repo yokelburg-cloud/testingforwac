@@ -58,7 +58,7 @@
 
 @layer components {
   .page {
-    @apply mx-auto w-full max-w-page px-4 pb-32 pt-8 sm:px-6 md:pb-20 md:pt-12;
+    @apply mx-auto w-full max-w-page px-[max(1rem,env(safe-area-inset-left))] pb-32 pt-8 sm:px-[max(1.5rem,env(safe-area-inset-left))] md:pb-20 md:pt-12;
   }
   .h1 {
     @apply text-[clamp(3rem,9vw,5rem)] leading-[0.92];
@@ -141,7 +141,7 @@
   margin-inline: auto;
   width: min(100%, 77.5rem);
   aspect-ratio: 4 / 3;
-  max-height: 44dvh;
+  max-height: 44svh;
   -webkit-mask: linear-gradient(#000 58%, transparent 98%);
   mask: linear-gradient(#000 58%, transparent 98%);
 }
@@ -151,7 +151,7 @@
     --edge: clamp(4%, (100vw - 120rem) * 0.3, 16%);
     width: min(100% - var(--drape) * 1.5, 100rem);
     aspect-ratio: 2 / 1;
-    max-height: 58dvh;
+    max-height: 58svh;
     -webkit-mask: linear-gradient(#000 58%, transparent 98%),
       linear-gradient(90deg, transparent, #000 var(--edge), #000 calc(100% - var(--edge)), transparent);
     -webkit-mask-composite: source-in;
@@ -236,6 +236,11 @@ html[data-curtain] .tab-curtain {
 
 html[data-library="yes"] .if-new,
 html:not([data-library="yes"]) .if-returning {
+  display: none;
+}
+/* Notes only an iPhone or iPad needs: any of them, or just the ones in a browser tab. */
+html:not([data-ios]) .if-ios,
+html:not([data-ios="tab"]) .if-ios-tab {
   display: none;
 }
 

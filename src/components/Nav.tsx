@@ -40,8 +40,8 @@ export function Nav() {
 
   return (
     <>
-      <header className="relative z-20 bg-velvet-950 md:sticky md:top-0">
-        <div className="mx-auto flex h-14 max-w-page items-center justify-between px-4 sm:px-6 md:h-16">
+      <header className="relative z-20 bg-velvet-950 md:sticky md:top-0 [@media(display-mode:standalone)]:sticky [@media(display-mode:standalone)]:top-0">
+        <div className="mx-auto flex h-14 max-w-page items-center justify-between px-[max(1rem,env(safe-area-inset-left))] sm:px-[max(1.5rem,env(safe-area-inset-left))] md:h-16">
           <Logo />
           <nav aria-label="Main" className="hidden gap-1 md:flex">
             {TABS.map((t) => (

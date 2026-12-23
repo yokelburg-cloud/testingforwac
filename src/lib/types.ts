@@ -1,4 +1,4 @@
-// Shared domain types for Letterboxd Night.
+// Types shared across the app.
 
 export type Mood =
   | "any"

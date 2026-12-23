@@ -53,7 +53,13 @@ function TodaysFilm({ film }: { film: Candidate }) {
 export function Gauntlet() {
   const { films } = useLibrary();
   const [done, setDone] = useState<Record<string, boolean>>({});
-  const [now] = useState(() => new Date());
+  const [now, setNow] = useState(() => new Date());
+  // A phone can bring this page back days later just as it was left.
+  useEffect(() => {
+    const check = () => setNow((n) => (iso(n) === iso(new Date()) ? n : new Date()));
+    document.addEventListener("visibilitychange", check);
+    return () => document.removeEventListener("visibilitychange", check);
+  }, []);
   useEffect(() => {
     try {
       setDone(JSON.parse(localStorage.getItem(KEY) ?? "{}"));

@@ -8,7 +8,7 @@ import { Nav } from "@/components/Nav";
 import { EARLY_PAGE_SCRIPT } from "@/lib/early";
 import { EARLY_SCRIPT, HERO_KEY } from "@/lib/hero";
 import { LibraryProvider } from "@/lib/library";
-import { APP_DESCRIPTION, APP_NAME } from "@/lib/site";
+import { APP_DESCRIPTION, APP_LABEL, APP_NAME } from "@/lib/site";
 
 import "./globals.css";
 
@@ -19,12 +19,14 @@ export const metadata: Metadata = {
   title: { default: `${APP_NAME}: pick tonight's film`, template: `%s · ${APP_NAME}` },
   description: APP_DESCRIPTION,
   icons: { icon: "/icon.svg", apple: "/apple-touch-icon.png" },
+  // The words an iPhone puts under the icon.
+  appleWebApp: { title: APP_LABEL },
   openGraph: {
     title: APP_NAME,
     description: APP_DESCRIPTION,
     type: "website",
     locale: "en_GB",
-    images: [{ url: "/social.png", width: 1200, height: 630, alt: `${APP_NAME}. Bring your watchlist. Leave with one film to watch tonight.` }],
+    images: [{ url: "/social.png", width: 1200, height: 630, alt: "What are we watching tonight? Bring your watchlist. Leave with one film." }],
   },
   twitter: { card: "summary_large_image", images: ["/social.png"] },
 };
@@ -37,10 +39,12 @@ export const viewport: Viewport = {
 };
 
 /**
- * Runs before anything is painted. Marks whether this device has a library, so
- * the right page shows first, and starts loading tonight's picture early.
+ * Runs before anything is painted. Marks iPhones and iPads, and whether this
+ * device has a library, so the right things show first. Then it starts loading
+ * tonight's picture early.
  */
-const BOOT = `try{var d=document,l=localStorage;if(l.getItem("ln-has-library")){d.documentElement.dataset.library="yes";${EARLY_PAGE_SCRIPT}
+const BOOT = `try{var d=document,n=navigator;if(/iP(hone|ad|od)/.test(n.userAgent)||/Mac/.test(n.userAgent)&&n.maxTouchPoints>1)d.documentElement.dataset.ios=n.standalone||matchMedia("(display-mode:standalone)").matches?"app":"tab";
+var l=localStorage;if(l.getItem("ln-has-library")){d.documentElement.dataset.library="yes";${EARLY_PAGE_SCRIPT}
 var h=JSON.parse(l.getItem("${HERO_KEY}")||"null");if(h&&h.day===new Date().toDateString()&&location.pathname==="/"){${EARLY_SCRIPT}}}
 if(!sessionStorage.getItem("ln-curtain")){sessionStorage.setItem("ln-curtain","1");d.documentElement.dataset.curtain="yes"}}catch(e){}`;
 

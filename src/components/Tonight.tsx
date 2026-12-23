@@ -14,6 +14,7 @@ import { DEFAULT_FILTERS, ERA_OPTIONS, LANGUAGE_OPTIONS, minutes, MOOD_OPTIONS, 
 import { GENRE_NAMES } from "@/lib/genres";
 import { buzz } from "@/lib/haptics";
 import { EARLY_WORDS, FACTS_CLASS, HERO_KEY, titleClass, WHY_CLASS, type SavedHero } from "@/lib/hero";
+import { closeKeyboard } from "@/lib/ios";
 import { useLibrary } from "@/lib/library";
 import { metaOf, seedMeta, useMeta, usePendingLookups } from "@/lib/meta";
 import { setTonight, useTonight } from "@/lib/tonight";
@@ -280,7 +281,7 @@ function Picker() {
                 type="checkbox"
                 checked={filters.allowRewatches}
                 onChange={(e) => set({ allowRewatches: e.target.checked })}
-                className="h-5 w-5 accent-ticket"
+                className="h-5 w-5 accent-curtain-lit"
               />
               Include films I&apos;ve seen
             </label>
@@ -420,6 +421,7 @@ function Describe() {
         className="mt-4 flex max-w-2xl gap-2"
         onSubmit={(e) => {
           e.preventDefault();
+          closeKeyboard();
           void search(text);
         }}
       >

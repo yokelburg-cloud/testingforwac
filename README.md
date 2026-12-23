@@ -48,13 +48,17 @@ The Supabase and Gemini variables from earlier versions are no longer used.
 - `src/lib/import.ts` reads the export ZIP in the browser. The file is never uploaded.
 - `src/app/api/*` are small, rate-limited routes that look things up on TMDB and read public
   Letterboxd feeds. They store nothing about the visitor.
-- `src/lib/site.ts` holds the app's name, so renaming it is a one-line change.
+- `src/lib/site.ts` holds the app's name and its phone label. To rename the app, change those two and
+  the heading above. The hidden `letterboxd-night` markers in `store.ts` and `library.tsx`, and the saved
+  items that start `ln-`, must stay as they are, or people lose their libraries and backups.
 
 ## Limits worth knowing
 
 - A public Letterboxd username gives only that person's latest diary entries, and no watchlist.
   The full picture needs the export ZIP.
-- Libraries don't sync between devices. Use Back up and Restore on the You page.
+- Libraries don't sync between devices. Save a backup on the You page and open it on the other one.
+- On an iPhone, the app on the Home Screen keeps its own library, separate from Safari's. Safari can clear
+  a site that hasn't been opened for a while, and the Home Screen app is safe from that.
 
 ## Credits and terms
 
@@ -63,4 +67,7 @@ The Supabase and Gemini variables from earlier versions are no longer used.
 - Where-to-watch listings come from JustWatch, by way of TMDB.
 - This is an independent project. It isn't made by, endorsed by or connected to Letterboxd.
 - Fonts: League Gothic and Instrument Sans, both SIL Open Font License.
-- Icons: Lucide (ISC). Confetti: canvas-confetti (ISC). ZIP reading: JSZip (used under MIT).
+- Icons: Lucide (ISC). Confetti: canvas-confetti (ISC). ZIP reading: JSZip (used under MIT). The licence
+  texts are in `public/licences.txt`.
+- Trailers are embedded with YouTube API Services, so YouTube's terms apply to them. Keep anything from
+  covering the player.

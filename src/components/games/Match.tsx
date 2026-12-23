@@ -11,6 +11,12 @@ import { useMeta } from "@/lib/meta";
 import type { Candidate } from "@/lib/types";
 
 const KEY = "ln-match-saved";
+/** What's kept is the film itself. Its TMDB details are looked up again, as they mustn't be stored for good. */
+const bare = ({ meta: _, ...film }: Candidate): Candidate => film;
+/** The card is as big as the height allows, so the buttons under it stay clear of the tabs. */
+const PHONE_CARD =
+  "max-w-[clamp(10rem,(100svh-23rem-env(safe-area-inset-bottom))*0.6667,24rem)] short:max-w-[clamp(10rem,(100svh-20rem-env(safe-area-inset-bottom))*0.6667,24rem)]";
+const DESK_CARD = "sm:max-w-[clamp(13rem,(100dvh-26.5rem)*0.6667,24rem)]";
 type Verdict = "no" | "maybe" | "yes";
 
 function Card({ film, onDecide, leaving }: { film: Candidate; onDecide: (v: Verdict) => void; leaving: Verdict | null }) {
@@ -26,7 +32,7 @@ function Card({ film, onDecide, leaving }: { film: Candidate; onDecide: (v: Verd
     : `translateX(${dx}px) rotate(${dx / 22}deg)`;
   return (
     <div
-      className="absolute inset-0 cursor-grab touch-pan-y select-none overflow-hidden rounded-xl bg-velvet-800 active:cursor-grabbing"
+      className="absolute inset-0 cursor-grab touch-pan-y select-none [-webkit-touch-callout:none] overflow-hidden rounded-xl bg-velvet-800 active:cursor-grabbing"
       style={{ transform, opacity: leaving ? 0 : 1, transition: start.current ? "none" : "transform 0.24s ease-out, opacity 0.24s" }}
       onPointerDown={(e) => {
         if ((e.target as HTMLElement).closest("button") || leaving) return;
@@ -45,7 +51,7 @@ function Card({ film, onDecide, leaving }: { film: Candidate; onDecide: (v: Verd
         setDx(0);
       }}
     >
-      <Poster film={film} meta={meta} eager sizes="(min-width: 640px) 380px, 88vw" className="h-full w-full !rounded-none" />
+      <Poster film={film} meta={meta} eager titled={false} sizes="(min-width: 640px) 380px, 88vw" className="h-full w-full !rounded-none" />
       <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-velvet-950 from-35% via-velvet-950/90 via-70% to-transparent p-5 pb-3 pt-16">
         <h2 className="text-[2.25rem] leading-[0.95]">{film.title}</h2>
         <p className="mt-1 text-sm font-medium">{factsOf(film.year, meta)}</p>
@@ -71,11 +77,13 @@ export function Match() {
   const [history, setHistory] = useState<{ film: Candidate; verdict: Verdict }[]>([]);
   const [saved, setSaved] = useState<Candidate[]>([]);
   const [leaving, setLeaving] = useState<Verdict | null>(null);
+  const [sure, setSure] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   useEffect(() => {
     try {
-      setSaved(JSON.parse(localStorage.getItem(KEY) ?? "[]"));
+      const kept: Candidate[] = JSON.parse(localStorage.getItem(KEY) ?? "[]");
+      if (kept.length > 0) keep(kept);
     } catch {}
     return () => clearTimeout(timer.current);
   }, []);
@@ -87,7 +95,7 @@ export function Match() {
   const keep = (next: Candidate[]) => {
     setSaved(next);
     try {
-      localStorage.setItem(KEY, JSON.stringify(next));
+      localStorage.setItem(KEY, JSON.stringify(next.map(bare)));
     } catch {}
   };
 
@@ -116,11 +124,11 @@ export function Match() {
     <GameShell title="Movie Match" blurb="Swipe right to keep a film, left to pass. The ones you keep are saved below." source={source} onSource={setSource} compact>
       <DealProblem deal={deal} />
       {deal.films && deal.films.length < 4 && <NotEnough source={source} onSource={setSource} />}
-      {!deal.films && !deal.error && <div className="skeleton mx-auto aspect-[2/3] max-h-[calc(100dvh-26.5rem)] rounded-xl" aria-hidden />}
+      {!deal.films && !deal.error && <div className={`skeleton mx-auto aspect-[2/3] w-full rounded-xl ${PHONE_CARD} ${DESK_CARD}`} aria-hidden />}
       {deal.films && deal.films.length >= 4 && (
         <div className="lg:grid lg:grid-cols-[24rem_minmax(0,1fr)] lg:items-start lg:gap-14">
-          <div className="mx-auto w-full max-w-[clamp(13rem,(100dvh-26.5rem)*0.6667,24rem)]">
-            <div className="relative aspect-[2/3] overflow-visible" onKeyDown={(e) => {
+          <div className={`mx-auto w-full max-w-[24rem] ${DESK_CARD}`}>
+            <div className={`relative mx-auto aspect-[2/3] w-full overflow-visible ${PHONE_CARD} sm:max-w-none`} onKeyDown={(e) => {
               if (e.key === "ArrowLeft") decide("no");
               if (e.key === "ArrowRight") decide("yes");
             }}>
@@ -142,7 +150,7 @@ export function Match() {
               )}
             </div>
             {top && (
-              <div className="mt-5 grid grid-cols-3 gap-2.5">
+              <div className="mt-5 grid grid-cols-3 gap-2.5 short:mt-3">
                 <button type="button" className="btn-quiet !px-2" onClick={() => decide("no")}>
                   <X className="h-5 w-5" aria-hidden /> No
                 </button>
@@ -167,8 +175,16 @@ export function Match() {
             <div className="mb-4 flex items-center justify-between">
               <h2 className="h2">Keepers</h2>
               {saved.length > 0 && (
-                <button type="button" className="btn-text" onClick={() => keep([])}>
-                  Clear all
+                <button
+                  type="button"
+                  className="btn-text"
+                  onClick={() => {
+                    if (sure) keep([]);
+                    setSure(!sure);
+                  }}
+                  onBlur={() => setSure(false)}
+                >
+                  {sure ? "Yes, clear them all" : "Clear all"}
                 </button>
               )}
             </div>

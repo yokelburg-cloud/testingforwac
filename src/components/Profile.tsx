@@ -3,16 +3,19 @@
 import { Camera, Check, ChevronDown, Download, ExternalLink, RefreshCw, Upload } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 
 import { AddFriend } from "@/components/AddFriend";
 import { Avatar } from "@/components/Avatar";
 import { NeedsLibrary } from "@/components/NeedsLibrary";
 import { PosterCard } from "@/components/Poster";
 import { YouTabs } from "@/components/StatsTabs";
-import { ErrorNote, Spinner } from "@/components/ui";
+import { AskFirst, ErrorNote, Shown, Spinner } from "@/components/ui";
 import { squarePhoto } from "@/lib/avatar";
-import { useLibrary, type Friend } from "@/lib/library";
+import { iosMode } from "@/lib/ios";
+import { Replaces, useLibrary, type Friend } from "@/lib/library";
+import { inRow } from "@/lib/near";
+import { APP_LABEL } from "@/lib/site";
 import { badges, computeSnapshot, movieBuffProfile } from "@/lib/stats";
 
 const day = (iso: string) => new Date(iso.length === 10 ? `${iso}T12:00:00` : iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
@@ -56,7 +59,7 @@ function Body() {
               if (!file) return;
               setError(null);
               try {
-                updateProfile({ avatar: await squarePhoto(file) });
+                await updateProfile({ avatar: await squarePhoto(file) });
               } catch (err) {
                 setError((err as Error).message);
               }
@@ -95,7 +98,7 @@ function Body() {
             <div className="scroll-row -mx-4 scroll-pl-4 px-4 sm:-mx-6 sm:scroll-pl-6 sm:px-6">
               {s.recentWatches.slice(0, 14).map((f, i) => (
                 <div key={f.slug + f.watched_date} className="w-28 md:w-36">
-                  <PosterCard film={f} note={f.rating ? `${f.rating} stars` : "Not rated"} eager={i < 4} sizes="(min-width: 768px) 144px, 108px" />
+                  <PosterCard film={f} note={f.rating ? `${f.rating} stars` : "Not rated"} eager={i < inRow(4, 8)} sizes="(min-width: 768px) 144px, 108px" />
                 </div>
               ))}
             </div>
@@ -236,9 +239,11 @@ function FriendRow({ friend, onRemove }: { friend: Friend; onRemove: () => void 
               )
           )}
           <div className="flex flex-wrap items-center gap-x-6">
-            <a href={`https://letterboxd.com/${encodeURIComponent(friend.username)}/`} target="_blank" rel="noreferrer" className="btn-text">
-              Their Letterboxd <ExternalLink className="h-4 w-4" aria-hidden />
-            </a>
+            {!friend.unnamed && (
+              <a href={`https://letterboxd.com/${encodeURIComponent(friend.username)}/`} target="_blank" rel="noreferrer" className="btn-text">
+                Their Letterboxd <ExternalLink className="h-4 w-4" aria-hidden />
+              </a>
+            )}
             <button type="button" className="btn-text" onClick={() => (sure ? onRemove() : setSure(true))} onBlur={() => setSure(false)}>
               {sure ? `Yes, remove ${friend.username}` : "Remove"}
             </button>
@@ -256,25 +261,21 @@ function LibraryTools() {
   const [note, setNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [sure, setSure] = useState(false);
-  const [canPin, setCanPin] = useState(false);
+  const [ask, setAsk] = useState<{ text: string; yes: () => void } | null>(null);
   const file = useRef<HTMLInputElement>(null);
   const p = profile!;
   const canSync = Boolean(p.username) && p.origin !== "sample";
 
-  useEffect(() => {
-    // Safari on a phone or tablet, not yet on the Home Screen.
-    const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.userAgent.includes("Mac") && navigator.maxTouchPoints > 1);
-    setCanPin(ios && !window.matchMedia("(display-mode: standalone)").matches);
-  }, []);
-
-  async function run(job: () => Promise<string>) {
+  async function run(job: (sure: boolean) => Promise<string>, sure = false) {
     setBusy(true);
     setNote(null);
     setError(null);
+    setAsk(null);
     try {
-      setNote(await job());
+      setNote(await job(sure));
     } catch (e) {
-      setError(e instanceof Error ? e.message : "That didn't work. Try again.");
+      if (e instanceof Replaces) setAsk({ text: e.message, yes: () => void run(job, true) });
+      else setError(e instanceof Error ? e.message : "That didn't work. Try again.");
     } finally {
       setBusy(false);
     }
@@ -310,17 +311,40 @@ function LibraryTools() {
           type="button"
           className="btn-quiet"
           onClick={() => {
-            const url = URL.createObjectURL(exportBackup());
+            setError(null);
+            const name = `${APP_LABEL.toLowerCase().replace(/\W+/g, "-")}-backup-${new Date().toISOString().slice(0, 10)}.json`;
+            const backup = new File([exportBackup()], name, { type: "application/json" });
+            // From an iPhone's Home Screen a download takes over the app, with no way back. Nothing may be awaited before share().
+            if (iosMode() === "app" && navigator.canShare?.({ files: [backup] })) {
+              navigator.share({ files: [backup] }).catch((e: Error) => {
+                if (e.name !== "AbortError") setError("The share sheet didn't open. Tap Save a backup again.");
+              });
+              return;
+            }
+            const url = URL.createObjectURL(backup);
             const a = document.createElement("a");
             a.href = url;
-            a.download = `film-night-backup-${new Date().toISOString().slice(0, 10)}.json`;
+            a.download = name;
             a.click();
-            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            setTimeout(() => URL.revokeObjectURL(url), 60_000);
           }}
         >
           <Download className="h-4 w-4" aria-hidden /> Save a backup
         </button>
       </div>
+      {ask && (
+        <Shown>
+          <AskFirst text={ask.text} onYes={ask.yes} onNo={() => setAsk(null)} />
+        </Shown>
+      )}
+      {error && (
+        <Shown>
+          <ErrorNote>{error}</ErrorNote>
+        </Shown>
+      )}
+      <p role="status" className={note ? "mt-4 font-medium" : "sr-only"}>
+        {note}
+      </p>
       <p className="mt-4 max-w-2xl text-sm text-dust">
         Using another phone or computer? Save a backup here, then{" "}
         <button type="button" className="font-medium text-ticket underline underline-offset-4" onClick={() => file.current?.click()}>
@@ -338,21 +362,11 @@ function LibraryTools() {
         onChange={(e) => {
           const f = e.target.files?.[0];
           e.target.value = "";
-          if (f) void run(async () => (await restoreBackup(f), "Backup restored."));
+          if (f) void run(async (sure) => (await restoreBackup(f, sure), "Backup restored."));
         }}
       />
-      {canPin && (
-        <p className="mt-4 max-w-2xl text-sm text-dust">
-          On an iPhone or iPad, Safari can clear sites you haven&apos;t opened for a while. To keep your library, tap Share, then Add to Home Screen, and upload your export there.
-        </p>
-      )}
-      {error && (
-        <div className="mt-4 max-w-lg">
-          <ErrorNote>{error}</ErrorNote>
-        </div>
-      )}
-      <p role="status" className={note ? "mt-4 font-medium" : "sr-only"}>
-        {note}
+      <p className="if-ios-tab mt-4 max-w-2xl text-sm text-dust">
+        Safari can clear a site you haven&apos;t opened for a while. To keep your library, save a backup here first. Then tap Share (it may be behind the &hellip; button) and Add to Home Screen, open the new icon and choose the backup there.
       </p>
       <div className="mt-6 border-t border-velvet-700 pt-4">
         {sure ? (
@@ -361,10 +375,13 @@ function LibraryTools() {
             <button
               type="button"
               className="btn-quiet !bg-curtain"
-              onClick={async () => {
-                await reset();
-                router.push("/");
-              }}
+              onClick={() =>
+                run(async () => {
+                  await reset();
+                  router.push("/");
+                  return "";
+                })
+              }
             >
               Delete everything here
             </button>

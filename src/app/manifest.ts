@@ -1,11 +1,11 @@
 import type { MetadataRoute } from "next";
 
-import { APP_DESCRIPTION, APP_NAME } from "@/lib/site";
+import { APP_DESCRIPTION, APP_LABEL, APP_NAME } from "@/lib/site";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
     name: APP_NAME,
-    short_name: "Film Night",
+    short_name: APP_LABEL,
     description: APP_DESCRIPTION,
     start_url: "/",
     display: "standalone",

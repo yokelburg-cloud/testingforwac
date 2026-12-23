@@ -8,6 +8,7 @@ import { PosterCard } from "@/components/Poster";
 import { ErrorNote, Segmented, Spinner } from "@/components/ui";
 import { shuffle } from "@/lib/engine";
 import { minutes } from "@/lib/filters";
+import { closeKeyboard } from "@/lib/ios";
 import { metaOf, seedMeta, useMetaVersion } from "@/lib/meta";
 import { pairUp, type Pairing, type Strategy } from "@/lib/pairings";
 import type { Candidate, PersonFilm, PersonSummary } from "@/lib/types";
@@ -71,6 +72,7 @@ export function Double() {
   async function find(e: React.FormEvent) {
     e.preventDefault();
     if (busy || !query.trim()) return;
+    closeKeyboard();
     setBusy(true);
     setError(null);
     try {
@@ -110,7 +112,7 @@ export function Double() {
             Director or actor
           </label>
           <div className="flex gap-2">
-            <input id="double-person" className="field" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Greta Gerwig" enterKeyHint="search" />
+            <input id="double-person" className="field" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Greta Gerwig" enterKeyHint="search" autoComplete="off" autoCorrect="off" spellCheck={false} />
             <button type="submit" className="btn-quiet shrink-0" disabled={busy || !query.trim()} aria-label="Find films">
               {busy ? <Spinner label="" /> : <Search className="h-5 w-5" aria-hidden />}
             </button>

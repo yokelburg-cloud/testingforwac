@@ -12,10 +12,12 @@ export type EarlyPath = (typeof EARLY_PAGES)[number];
 const PREFIX = `ln-page:${process.env.LN_DESIGN}:`;
 const SIGNED = "ln-pages-for";
 const DAY = "ln-page-day:";
+/** Sixty days, like the film details in lib/meta.ts. TMDB's limit is six months. */
+const MAX_AGE_MS = 60 * 86_400_000;
 export const DEAL_KEY = "ln-next-reel";
 
 /** Runs in <head>, with `d` as document and `l` as localStorage. */
-export const EARLY_PAGE_SCRIPT = `var m=l.getItem("${PREFIX}"+location.pathname);if(m){var po=new MutationObserver(function(){var e=d.getElementById("early-page");if(e){po.disconnect();e.innerHTML=m}});po.observe(d,{childList:true,subtree:true})}`;
+export const EARLY_PAGE_SCRIPT = `var m=l.getItem("${PREFIX}"+location.pathname);if(m&&Date.now()-Date.parse(l.getItem("${DAY}"+location.pathname))<${MAX_AGE_MS}){var po=new MutationObserver(function(){var e=d.getElementById("early-page");if(e){po.disconnect();e.innerHTML=m}});po.observe(d,{childList:true,subtree:true})}`;
 
 export const printedFor = () => {
   try {

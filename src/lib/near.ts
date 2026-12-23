@@ -28,6 +28,9 @@ function watch() {
   for (const el of waiting.keys()) watcher.observe(el);
 }
 
+/** How many posters a row shows at once. Those load with the page. */
+export const inRow = (phone: number, desktop: number) => (window.innerWidth >= 640 ? desktop : phone);
+
 export function useNear(always: boolean): [RefObject<HTMLDivElement | null>, boolean] {
   const ref = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(always);

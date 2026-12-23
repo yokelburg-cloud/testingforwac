@@ -4,44 +4,72 @@ import { ExternalLink, FolderUp } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 
-import { ErrorNote, Spinner } from "@/components/ui";
-import { useLibrary } from "@/lib/library";
+import { AskFirst, ErrorNote, Shown, Spinner } from "@/components/ui";
+import { closeKeyboard } from "@/lib/ios";
+import { Replaces, useLibrary } from "@/lib/library";
 import type { ImportSummary } from "@/lib/types";
 
 const count = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString("en-GB")} ${n === 1 ? one : many}`;
 
 /** Bring a library in: the export ZIP, or a public username for a quick look. */
 export function ImportPanel({ sample = false, onDone }: { sample?: boolean; onDone?: () => void }) {
-  const { importZip, startWithFeed, startWithSample } = useLibrary();
+  const { profile, importZip, startWithFeed, startWithSample, restoreBackup } = useLibrary();
+  const real = profile !== null && profile.origin !== "sample";
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState<"zip" | "feed" | "sample" | null>(null);
   const [error, setError] = useState<{ from: "zip" | "feed" | "sample"; text: string } | null>(null);
+  const [ask, setAsk] = useState<{ from: "zip" | "feed" | "sample"; text: string; yes: () => void } | null>(null);
   const [over, setOver] = useState(false);
   const [name, setName] = useState("");
   const [summary, setSummary] = useState<ImportSummary | null>(null);
 
-  async function run(from: "zip" | "feed" | "sample", job: () => Promise<unknown>) {
+  async function run(from: "zip" | "feed" | "sample", job: (sure: boolean) => Promise<unknown>, sure = false) {
     if (busy) return;
     setBusy(from);
     setError(null);
+    setAsk(null);
     try {
-      await job();
+      await job(sure);
       onDone?.();
       if (from !== "zip" || !onDone) {
         router.push("/");
         window.scrollTo(0, 0);
       }
     } catch (e) {
-      setError({ from, text: e instanceof Error ? e.message : "That didn't work. Try again." });
+      if (e instanceof Replaces) setAsk({ from, text: e.message, yes: () => void run(from, job, true) });
+      else setError({ from, text: e instanceof Error ? e.message : "That didn't work. Try again." });
     } finally {
       setBusy(null);
     }
   }
-  const upload = (file?: File | null) => file && run("zip", async () => setSummary(await importZip(file)));
+  const upload = (file?: File | null) =>
+    file &&
+    run("zip", async (sure) => {
+      if (/\.json$/i.test(file.name)) await restoreBackup(file, sure);
+      else setSummary(await importZip(file, sure));
+    });
+  const question = ask && (
+    <Shown>
+      <AskFirst text={ask.text} onYes={ask.yes} onNo={() => setAsk(null)} />
+    </Shown>
+  );
 
   return (
     <div className="grid grid-cols-1 gap-4 md:grid-cols-[1.35fr_1fr] md:gap-5">
+      {!real && (
+        <div className="if-ios-tab panel md:col-span-2">
+          <h2 className="h2">Put it on your Home Screen first</h2>
+          <p className="mt-2 text-dust">
+            Safari can clear a site you haven&apos;t opened for a while. The app on your Home Screen keeps its own films, so bring them in there, not here.
+          </p>
+          <ol className="mt-4 list-decimal space-y-1.5 pl-5 marker:text-dust">
+            <li>Get your export, using the link below. If your phone shows no export button, do it on a computer and send yourself the ZIP.</li>
+            <li>Come back to this page and tap Share (it may be behind the &hellip; button), then Add to Home Screen. Leave Open as Web App on.</li>
+            <li>Open the new icon and choose your ZIP there.</li>
+          </ol>
+        </div>
+      )}
       <div className="panel">
         <h2 className="h2">Upload your export</h2>
         <p className="mt-2 text-dust">The full picture: your watchlist, ratings, diary and reviews.</p>
@@ -59,12 +87,14 @@ export function ImportPanel({ sample = false, onDone }: { sample?: boolean; onDo
             </a>{" "}
             (under Settings, then Data) and choose Export your data.
           </li>
-          <li>Drop the ZIP here. No need to unzip it.</li>
+          <li>
+            Choose the ZIP below. No need to unzip it.<span className="if-ios"> It&apos;s in Files, under Downloads.</span>
+          </li>
         </ol>
         <input
           ref={input}
           type="file"
-          accept=".zip,application/zip,application/x-zip-compressed"
+          accept=".zip,application/zip,application/x-zip-compressed,.json,application/json"
           className="sr-only"
           tabIndex={-1}
           aria-hidden
@@ -102,6 +132,8 @@ export function ImportPanel({ sample = false, onDone }: { sample?: boolean; onDo
             </>
           )}
         </button>
+        <p className="mt-3 text-sm text-dust">Saved a backup from this app? Choose that file here instead.</p>
+        {ask?.from === "zip" && question}
         {summary && (
           <p role="status" className="mt-4">
             Added {count(summary.watched, "film")} seen, {count(summary.ratings, "rating")} and{" "}
@@ -109,9 +141,9 @@ export function ImportPanel({ sample = false, onDone }: { sample?: boolean; onDo
           </p>
         )}
         {error?.from === "zip" && (
-          <div className="mt-4">
+          <Shown>
             <ErrorNote>{error.text}</ErrorNote>
-          </div>
+          </Shown>
         )}
       </div>
 
@@ -120,7 +152,8 @@ export function ImportPanel({ sample = false, onDone }: { sample?: boolean; onDo
           className="panel"
           onSubmit={(e) => {
             e.preventDefault();
-            void run("feed", () => startWithFeed(name.trim().replace(/^@/, "")));
+            closeKeyboard();
+            void run("feed", (sure) => startWithFeed(name.trim().replace(/^@/, ""), sure));
           }}
         >
           <h2 className="text-[1.75rem] leading-none">Just use my username</h2>
@@ -144,13 +177,14 @@ export function ImportPanel({ sample = false, onDone }: { sample?: boolean; onDo
               {busy === "feed" ? <Spinner label="Fetching" /> : "Go"}
             </button>
           </div>
+          {ask?.from === "feed" && question}
           {error?.from === "feed" && (
-            <div className="mt-4">
+            <Shown>
               <ErrorNote>{error.text}</ErrorNote>
-            </div>
+            </Shown>
           )}
         </form>
-        {sample && (
+        {sample && !real && (
           <div className="px-1">
             <button type="button" className="btn-text" disabled={busy !== null} onClick={() => run("sample", startWithSample)}>
               Look around with a sample library

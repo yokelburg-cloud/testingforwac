@@ -54,7 +54,10 @@ export async function parseExportZip(
   }
 
   const { default: JSZip } = await import("jszip");
-  const zip = await JSZip.loadAsync(await file.arrayBuffer()).catch(() => {
+  const data = await file.arrayBuffer().catch(() => {
+    throw new Error("That file wouldn't open. If your Mac unzipped it into a folder, compress the folder again and choose the ZIP that makes.");
+  });
+  const zip = await JSZip.loadAsync(data).catch(() => {
     throw new Error("That isn't a ZIP file. Upload the export exactly as Letterboxd gave it to you.");
   });
 

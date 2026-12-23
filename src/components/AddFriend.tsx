@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 
 import { ErrorNote, Spinner } from "@/components/ui";
+import { closeKeyboard } from "@/lib/ios";
 import { useLibrary, type Friend } from "@/lib/library";
 
 /** Add a friend by public username, or from their export for the whole library. */
@@ -37,6 +38,7 @@ export function AddFriend({ onAdded }: { onAdded?: (f: Friend) => void }) {
       <form
         onSubmit={(e) => {
           e.preventDefault();
+          closeKeyboard();
           void run("name", () => addFriend(name.trim().replace(/^@/, "")));
         }}
       >

@@ -1,6 +1,7 @@
 "use client";
 
 import { CircleAlert, LoaderCircle } from "lucide-react";
+import { useEffect, useRef } from "react";
 
 export function Segmented<T extends string>({
   label,
@@ -44,6 +45,37 @@ export function ErrorNote({ children, onRetry }: { children: React.ReactNode; on
           Try again
         </button>
       )}
+    </div>
+  );
+}
+
+/** Scrolls an answer into view as it appears. On a phone it can land behind the tabs. */
+export function Shown({ children }: { children: React.ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // In braces, because newer browsers return a promise here and React would take it for a clean-up.
+    box.current?.scrollIntoView({ block: "nearest" });
+  }, []);
+  return (
+    <div ref={box} className="mt-4 scroll-mb-28 scroll-mt-20">
+      {children}
+    </div>
+  );
+}
+
+/** Asks in the page. On an iPhone, confirm() can answer no by itself once you've gone back a page. */
+export function AskFirst({ text, onYes, onNo }: { text: string; onYes: () => void; onNo: () => void }) {
+  return (
+    <div role="alert" className="rounded-md bg-velvet-800 px-4 py-3">
+      <p>{text}</p>
+      <div className="mt-1 flex flex-wrap gap-x-6">
+        <button type="button" className="btn-text" onClick={onYes}>
+          Yes, replace them
+        </button>
+        <button type="button" className="btn-text" onClick={onNo}>
+          Keep what I have
+        </button>
+      </div>
     </div>
   );
 }

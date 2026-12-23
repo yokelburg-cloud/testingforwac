@@ -119,7 +119,9 @@ export function rankLibrary(
 ): RankResult {
   const from = source ?? (filters.allowRewatches ? "all" : "watchlist");
   const seen = new Map<string, { rating: number | null; last: string | null }>();
+  const links = new Map<string, string>();
   for (const f of films) {
+    if (f.uri && !links.has(f.film_slug)) links.set(f.film_slug, f.uri);
     if (f.entry_type === "watchlist") continue;
     const s = seen.get(f.film_slug) ?? { rating: null, last: null };
     if (f.rating !== null) s.rating = Math.max(s.rating ?? 0, f.rating);
@@ -174,7 +176,7 @@ export function rankLibrary(
       score,
       reasons: [...reasons.slice(0, 1), ...tasteReasons(meta, f.year, taste), ...reasons.slice(1)],
       seen: Boolean(history),
-      uri: f.uri,
+      uri: links.get(f.film_slug) ?? null,
       meta: meta ?? undefined,
     });
   }

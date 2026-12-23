@@ -63,6 +63,8 @@ export default function FilmSheetBody({
     const dialog = ref.current!;
     const opener = document.activeElement as HTMLElement | null;
     dialog.showModal();
+    // Otherwise Safari rings the Close button, even after a tap.
+    dialog.focus({ preventScroll: true });
     // Stop the page behind from scrolling, without it jumping sideways.
     const gap = window.innerWidth - document.documentElement.clientWidth;
     document.documentElement.style.overflow = "hidden";
@@ -109,15 +111,17 @@ export default function FilmSheetBody({
   return (
     <dialog
       ref={ref}
+      tabIndex={-1}
       aria-label={film.title}
       onCancel={(e) => {
         e.preventDefault();
         onClose();
       }}
       onClick={(e) => e.target === e.currentTarget && onClose()}
-      className="sheet fixed inset-x-0 bottom-0 top-auto m-0 mx-auto max-h-[92dvh] w-full max-w-none overflow-y-auto overscroll-contain rounded-t-2xl bg-velvet-900 p-0 text-screen md:inset-0 md:m-auto md:h-fit md:max-h-[88dvh] md:max-w-[52rem] md:rounded-2xl"
+      className="sheet fixed inset-x-0 bottom-0 top-auto m-0 mx-auto max-h-[92dvh] w-full max-w-none overflow-y-auto overscroll-contain rounded-t-2xl bg-velvet-900 p-0 text-screen md:inset-0 md:m-auto md:h-fit md:max-h-[88dvh] md:max-w-[min(52rem,calc(100vw-2*env(safe-area-inset-left)))] outline-none md:rounded-2xl"
     >
-      <div className="relative">
+      {/* YouTube asks for nothing to sit on top of its player, so Close gets a row to itself. */}
+      <div className={`relative ${playing ? "pt-[4.25rem]" : ""}`}>
         <button
           type="button"
           onClick={onClose}
@@ -127,7 +131,7 @@ export default function FilmSheetBody({
           <X className="h-5 w-5" aria-hidden />
         </button>
 
-        <div className="relative aspect-video overflow-hidden bg-velvet-800">
+        <div className="relative aspect-video min-h-[200px] w-full overflow-hidden bg-velvet-800">
           {playing && details?.trailer ? (
             <iframe
               src={`https://www.youtube-nocookie.com/embed/${details.trailer.key}?autoplay=1&rel=0&playsinline=1`}
@@ -157,6 +161,19 @@ export default function FilmSheetBody({
           )}
         </div>
 
+        {playing && (
+          <p className="px-5 pt-3 text-sm text-dust sm:px-8">
+            Playing from YouTube, under its{" "}
+            <a className="underline underline-offset-4 hover:text-screen" href="https://www.youtube.com/t/terms" target="_blank" rel="noreferrer">
+              terms
+            </a>{" "}
+            and{" "}
+            <a className="underline underline-offset-4 hover:text-screen" href="https://policies.google.com/privacy" target="_blank" rel="noreferrer">
+              Google&apos;s privacy policy
+            </a>
+            .
+          </p>
+        )}
         <div className={`relative flex gap-5 px-5 sm:px-8 ${playing ? "mt-6" : "-mt-14 sm:-mt-20"}`}>
           <Poster film={film} meta={m} sizes="144px" eager className="w-24 shrink-0 self-start sm:w-36" />
           <div className="flex min-w-0 flex-col justify-end">

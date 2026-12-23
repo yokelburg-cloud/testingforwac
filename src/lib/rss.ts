@@ -2,6 +2,7 @@ import "server-only";
 
 import { XMLParser } from "fast-xml-parser";
 
+import { APP_NAME } from "@/lib/site";
 import { deriveSlug, filmPageFromUrl } from "@/lib/slug";
 import type { FilmRow } from "@/lib/types";
 
@@ -20,11 +21,11 @@ export class FeedError extends Error {
 }
 
 /** Read someone's public Letterboxd feed: their latest diary entries, which can be as few as ten. */
-export async function fetchFeed(username: string): Promise<{ films: FilmRow[]; avatar: string | null }> {
+export async function fetchFeed(username: string): Promise<{ films: FilmRow[] }> {
   const res = await fetch(`https://letterboxd.com/${username.toLowerCase()}/rss/`, {
     signal: AbortSignal.timeout(10_000),
-    headers: { "User-Agent": "LetterboxdNight/2.0 (personal library sync)" },
-    next: { revalidate: 600 },
+    headers: { "User-Agent": `${APP_NAME.replace(/\W+/g, "")}/2.0 (personal library sync)` },
+    cache: "no-store", // Someone's diary is theirs. The server keeps no copy.
   }).catch(() => {
     throw new FeedError("Letterboxd didn't answer. Try again in a minute.", 502);
   });
@@ -34,8 +35,7 @@ export async function fetchFeed(username: string): Promise<{ films: FilmRow[]; a
   if (!res.ok) throw new FeedError("Letterboxd turned the request away. Try again in a few minutes.", 502);
 
   const doc = new XMLParser({ ignoreAttributes: true, parseTagValue: false }).parse(await res.text());
-  const channel = doc?.rss?.channel;
-  const items: RssItem[] = [channel?.item ?? []].flat();
+  const items: RssItem[] = [doc?.rss?.channel?.item ?? []].flat();
 
   const films: FilmRow[] = [];
   for (const item of items) {
@@ -58,9 +58,5 @@ export async function fetchFeed(username: string): Promise<{ films: FilmRow[]; a
     });
   }
 
-  const image = channel?.image?.url;
-  return {
-    films,
-    avatar: typeof image === "string" && image.startsWith("https://") ? image : null,
-  };
+  return { films };
 }

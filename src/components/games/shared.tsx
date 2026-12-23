@@ -97,6 +97,9 @@ export function useDeal(source: PoolSource, count: number, keep?: string): Deal 
   };
 }
 
+/** With little height to spare, the link and the blurb go and the title shrinks, so the game's own button starts in view. */
+const PAGE = "!pt-4 md:!pt-8 short:[&_h1]:!text-[2rem]";
+
 export function GameShell({
   title,
   blurb,
@@ -119,24 +122,26 @@ export function GameShell({
   children: React.ReactNode;
 }) {
   const back = (
-    <Link href="/play" className="btn-text mb-3 !text-dust">
+    <Link href="/play" className={`btn-text mb-3 !text-dust ${compact ? "hidden sm:inline-flex" : "short:hidden"}`}>
       <ArrowLeft className="h-4 w-4" aria-hidden /> All games
     </Link>
   );
-  const lede = <p className={`lede mt-2.5 ${compact ? "hidden sm:block" : ""}`}>{blurb}</p>;
+  const lede = <p className={`lede mt-2.5 ${compact ? "hidden sm:block" : "short:hidden"}`}>{blurb}</p>;
   return (
-    <NeedsLibrary title={title} above={back} lede={lede} className="!pt-4 md:!pt-8" early={early}>
-      <div className="page !pt-4 md:!pt-8">
+    <NeedsLibrary title={title} above={back} lede={lede} className={PAGE} early={early}>
+      <div className={`page ${PAGE}`}>
         {back}
-        <div className="mb-7 flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+        <div className="mb-7 flex flex-col gap-5 short:mb-3 short:gap-3 lg:flex-row lg:items-end lg:justify-between">
           <div>
             <h1 className="h1">{title}</h1>
             {lede}
           </div>
-          <div className="flex min-w-0 flex-col gap-3 lg:items-end">
-            {source && onSource && <Segmented label="Pick from" value={source} onChange={onSource} options={SOURCES} />}
-            {controls}
-          </div>
+          {(source || controls) && (
+            <div className="flex min-w-0 flex-col gap-3 lg:items-end">
+              {source && onSource && <Segmented label="Pick from" value={source} onChange={onSource} options={SOURCES} />}
+              {controls}
+            </div>
+          )}
         </div>
         {children}
       </div>

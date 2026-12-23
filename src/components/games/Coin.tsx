@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { celebrate, GameShell } from "@/components/games/shared";
 import { buzz } from "@/lib/haptics";
 import { shuffle } from "@/lib/engine";
+import { iosMode } from "@/lib/ios";
 import { useLibrary } from "@/lib/library";
 
 /** Down to two? Flip for it. */
@@ -37,10 +38,10 @@ export function Coin() {
       calm ? 50 : 1900
     );
   };
-  const face = "absolute inset-0 flex items-center justify-center rounded-full border-[10px] p-6 text-center font-display text-[clamp(1.5rem,6vw,2.25rem)] leading-[0.95] [backface-visibility:hidden]";
+  const face = "absolute inset-0 flex items-center justify-center rounded-full border-[10px] p-6 text-center font-display text-[clamp(1.5rem,6vw,2.25rem)] leading-[0.95] [backface-visibility:hidden] short:p-3 short:text-[1.3rem]";
 
   return (
-    <GameShell title="Coin Flip" blurb="Down to two and nobody's budging? Settle it.">
+    <GameShell title="Coin Flip" blurb="Down to two and nobody's budging? Settle it." compact>
       <div className="mx-auto max-w-2xl">
         <div className="grid grid-cols-2 gap-3 sm:gap-4">
           {[
@@ -51,7 +52,7 @@ export function Coin() {
               <label htmlFor={f.id} className="mb-1.5 block font-medium">
                 {f.label}
               </label>
-              <input id={f.id} className="field" list="coin-films" value={f.value} maxLength={80} onChange={(e) => { f.set(e.target.value); setResult(null); }} placeholder="A film" autoComplete="off" />
+              <input id={f.id} className="field" list={iosMode() ? undefined : "coin-films"} value={f.value} maxLength={80} onChange={(e) => { f.set(e.target.value); setResult(null); }} placeholder="A film" autoComplete="off" autoCorrect="off" spellCheck={false} />
             </div>
           ))}
         </div>
@@ -75,7 +76,7 @@ export function Coin() {
           </button>
         )}
 
-        <div className="mx-auto my-5 h-40 w-40 sm:my-8 [perspective:900px] sm:h-56 sm:w-56" aria-hidden>
+        <div className="mx-auto my-5 aspect-square w-[clamp(7.5rem,100svh-30rem,10rem)] [perspective:900px] short:my-3 sm:my-8 sm:w-56" aria-hidden>
           <div
             className={`relative h-full w-full [transform-style:preserve-3d] ${flipping ? "coin-toss" : ""}`}
             style={{ transform: `rotateX(${turn}deg)`, transition: flipping ? "transform 1.8s cubic-bezier(0.3, 0.1, 0.25, 1)" : "none" }}
@@ -90,10 +91,10 @@ export function Coin() {
         </div>
 
         <div className="text-center">
-          <p role="status" className="min-h-12 font-display text-[clamp(2.25rem,8vw,3.5rem)] leading-[0.95]">
+          <p role="status" className="min-h-12 font-display text-[clamp(2.25rem,8vw,3.5rem)] leading-[0.95] short:min-h-9">
             {result ? `It's ${result}` : ""}
           </p>
-          <button type="button" className="btn-ticket mt-3 min-w-44 !text-xl" onClick={flip} disabled={flipping || !ready}>
+          <button type="button" className="btn-ticket mt-3 min-w-44 !text-xl short:mt-1" onClick={flip} disabled={flipping || !ready}>
             {flipping ? "In the air" : result ? "Flip again" : "Flip"}
           </button>
           {!ready && <p className="mt-3 text-dust">Type two films to flip between.</p>}

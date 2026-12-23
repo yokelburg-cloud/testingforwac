@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from "react";
 import { PosterCard, PosterGrid, PosterSkeletons } from "@/components/Poster";
 import { CinemaTabs } from "@/components/StatsTabs";
 import { ErrorNote, Segmented, Spinner } from "@/components/ui";
+import { closeKeyboard } from "@/lib/ios";
 import { useLibrary } from "@/lib/library";
 import { seedMeta } from "@/lib/meta";
 import { posterSrc, type PersonFilm, type PersonSummary } from "@/lib/types";
@@ -71,13 +72,14 @@ export function People() {
         className="mt-7 flex max-w-xl gap-2"
         onSubmit={(e) => {
           e.preventDefault();
+          closeKeyboard();
           search(text);
         }}
       >
         <label htmlFor="person" className="sr-only">
           Name
         </label>
-        <input id="person" className="field" value={text} onChange={(e) => setText(e.target.value)} placeholder="A name" maxLength={100} enterKeyHint="search" autoComplete="off" />
+        <input id="person" className="field" value={text} onChange={(e) => setText(e.target.value)} placeholder="A name" maxLength={100} enterKeyHint="search" autoComplete="off" autoCorrect="off" spellCheck={false} />
         <button type="submit" className="btn-quiet shrink-0" disabled={!text.trim()} aria-label="Search">
           {busy ? <Spinner label="" /> : <Search className="h-5 w-5" aria-hidden />}
         </button>

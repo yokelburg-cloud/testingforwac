@@ -10,7 +10,7 @@ import { useFilmSheet } from "@/components/FilmSheet";
 import { minutes } from "@/lib/filters";
 import { useMeta } from "@/lib/meta";
 import { shareText } from "@/lib/share";
-import { setTonight, useTonight } from "@/lib/tonight";
+import { setTonight, startAt, useTonight } from "@/lib/tonight";
 import { letterboxdUrl, STREMIO_SEARCH_URL } from "@/lib/types";
 
 const clock = (ms: number) => new Date(ms).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
@@ -67,9 +67,7 @@ export function TicketScreen() {
               onChange={(e) => {
                 if (!e.target.value) return;
                 const [h, m] = e.target.value.split(":").map(Number);
-                const start = new Date(film.startedAt);
-                start.setHours(h, m, 0, 0);
-                setTonight({ ...film, startedAt: start.getTime() });
+                setTonight({ ...film, startedAt: startAt(h, m) });
               }}
               className="time-field -ml-1 h-11 rounded bg-transparent px-1 font-display text-[2.5rem] leading-none outline-ticket-ink"
             />

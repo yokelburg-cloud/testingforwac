@@ -3,8 +3,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 
 import { clearMeta, loadMeta, requestMeta } from "@/lib/meta";
-import { kvDelete, kvGet, kvSet } from "@/lib/store";
-import type { FilmRow, ImportSummary } from "@/lib/types";
+import { kvDelete, kvGet, kvUpdate } from "@/lib/store";
+import { setTonight } from "@/lib/tonight";
+import type { FilmRef, FilmRow, ImportSummary } from "@/lib/types";
 
 /**
  * The viewer's library. It's stored in this browser and nowhere else: there's
@@ -25,6 +26,8 @@ export interface Friend {
   origin: "zip" | "feed";
   addedAt: string;
   films: FilmRow[];
+  /** Their export didn't say who they are, so the name is one you typed. */
+  unnamed?: boolean;
 }
 
 /** What the library knows about one film. */
@@ -44,25 +47,31 @@ interface Backup extends Saved {
   app: "letterboxd-night";
   version: 1;
   friends: Friend[];
+  extras?: Record<string, string | null>;
 }
+/** Kept outside the library, but part of what someone would miss. */
+const EXTRAS = ["ln-gauntlet", "ln-match-saved"];
+const NOT_SAVED = "That didn't save, so nothing has changed. Close this page, open it again and try once more. It also happens in private tabs, and when the device is full.";
+/** Thrown before anything has changed, so the screen can ask first. */
+export class Replaces extends Error {}
 
 interface LibraryValue {
-  status: "loading" | "empty" | "ready";
+  status: "loading" | "empty" | "ready" | "failed";
   profile: Profile | null;
   films: FilmRow[];
   friends: Friend[];
   index: Map<string, FilmStatus>;
-  importZip: (file: Blob) => Promise<ImportSummary>;
-  startWithFeed: (username: string) => Promise<number>;
+  importZip: (file: Blob, sure?: boolean) => Promise<ImportSummary>;
+  startWithFeed: (username: string, sure?: boolean) => Promise<number>;
   startWithSample: () => Promise<void>;
   /** Pull new diary entries. Returns how many were added. */
   sync: () => Promise<number>;
-  updateProfile: (patch: Partial<Profile>) => void;
+  updateProfile: (patch: Partial<Profile>) => Promise<void>;
   addFriend: (username: string) => Promise<Friend>;
   addFriendZip: (file: Blob, fallbackName: string) => Promise<Friend>;
   removeFriend: (username: string) => void;
   exportBackup: () => Blob;
-  restoreBackup: (file: Blob) => Promise<number>;
+  restoreBackup: (file: Blob, sure?: boolean) => Promise<number>;
   reset: () => Promise<void>;
 }
 
@@ -71,13 +80,13 @@ const Ctx = createContext<LibraryValue | null>(null);
 export const HAS_LIBRARY_KEY = "ln-has-library";
 const SYNC_EVERY_MS = 6 * 3600_000;
 
-export async function fetchFeed(username: string): Promise<{ films: FilmRow[]; avatar: string | null }> {
+async function fetchFeed(username: string): Promise<FilmRow[]> {
   const res = await fetch(`/api/feed?user=${encodeURIComponent(username)}`).catch(() => {
     throw new Error("You're offline. Connect to the internet and try again.");
   });
   const json = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(json.error ?? "Couldn't reach Letterboxd. Try again in a minute.");
-  return json;
+  return json.films;
 }
 
 function flag(on: boolean) {
@@ -88,6 +97,25 @@ function flag(on: boolean) {
   document.documentElement.dataset.library = on ? "yes" : "no";
 }
 
+/**
+ * The first version (August 2026) kept its things under other names. Bring over
+ * the streak and the kept films, then delete the lot: the rest is old film
+ * details, and TMDB only lets those be kept for six months.
+ */
+function tidyFirstVersion() {
+  try {
+    const old = Object.keys(localStorage).filter((k) => k.startsWith("lbnight-"));
+    const carry = (to: string, value: string | null) => {
+      if (value && !localStorage.getItem(to)) localStorage.setItem(to, value);
+    };
+    carry("ln-gauntlet", localStorage.getItem("lbnight-gauntlet"));
+    const kept: FilmRef[] = JSON.parse(localStorage.getItem("lbnight-match-saved") ?? "[]");
+    if (kept.length > 0) carry("ln-match-saved", JSON.stringify(kept.map(({ slug, title, year }) => ({ slug, title, year, score: 0, reasons: [], seen: false }))));
+    old.forEach((k) => localStorage.removeItem(k));
+  } catch {}
+}
+if (typeof window !== "undefined") tidyFirstVersion();
+
 export function LibraryProvider({ children }: { children: React.ReactNode }) {
   const [status, setStatus] = useState<LibraryValue["status"]>("loading");
   const [saved, setSaved] = useState<Saved | null>(null);
@@ -95,32 +123,39 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
   const current = useRef<Saved | null>(null);
   const friendsRef = useRef<Friend[]>([]);
 
-  const save = useCallback(async (next: Saved) => {
-    current.current = next;
-    await kvSet("library", next).catch(() => {
-      throw new Error("This browser wouldn't save your library. Private windows often block storage, so try a normal one.");
+  /** Kept on the device first and shown second, so the screen never claims something that wasn't saved. */
+  const save = useCallback(async (change: (now: Saved | undefined) => Saved | undefined) => {
+    const next = await kvUpdate("library", change).catch(() => {
+      throw new Error(NOT_SAVED);
     });
+    if (!next) return;
+    current.current = next;
     setSaved(next);
     setStatus("ready");
     flag(true);
   }, []);
 
-  const saveFriends = useCallback((next: Friend[]) => {
-    friendsRef.current = next;
-    setFriends(next);
-    kvSet("friends", next).catch(() => {});
+  /** Changes the list on the device, not the copy in memory, so an old tab can't wipe anyone. */
+  const saveFriends = useCallback(async (change: (list: Friend[]) => Friend[]) => {
+    const next = await kvUpdate<Friend[]>("friends", (list) => change(list ?? [])).catch(() => {
+      throw new Error(NOT_SAVED);
+    });
+    friendsRef.current = next ?? [];
+    setFriends(friendsRef.current);
   }, []);
 
   const sync = useCallback(async () => {
-    const lib = current.current;
-    if (!lib?.profile.username || lib.profile.origin === "sample") return 0;
+    const username = current.current?.profile.username;
+    if (!username || current.current?.profile.origin === "sample") return 0;
     const { mergeFeed } = await import("@/lib/import");
-    const feed = await fetchFeed(lib.profile.username);
-    const latest = current.current ?? lib;
-    const { films, added } = mergeFeed(latest.films, feed.films);
-    await save({
-      films,
-      profile: { ...latest.profile, avatar: latest.profile.avatar ?? feed.avatar, syncedAt: new Date().toISOString() },
+    const feed = await fetchFeed(username);
+    let added = 0;
+    await save((now) => {
+      // It may have been deleted or replaced while Letterboxd was answering.
+      if (now?.profile.username !== username) return undefined;
+      const merged = mergeFeed(now.films, feed);
+      added = merged.added;
+      return { films: merged.films, profile: { ...now.profile, syncedAt: new Date().toISOString() } };
     });
     return added;
   }, [save]);
@@ -147,9 +182,25 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
         if (stale && navigator.onLine) setTimeout(() => sync().catch(() => {}), 2500);
       })
       .catch(() => {
+        // A failed read isn't an empty library. Nothing may be saved over it.
+        if (document.documentElement.dataset.library === "yes") return setStatus("failed");
         setStatus("empty");
         flag(false);
       });
+  }, [sync]);
+
+  // A phone can bring the app back days later just as it was left, so check then too.
+  useEffect(() => {
+    let tried = Date.now();
+    const back = () => {
+      const p = current.current?.profile;
+      if (document.hidden || !p || !navigator.onLine || Date.now() - tried < 10 * 60_000) return;
+      if (p.syncedAt && Date.now() - Date.parse(p.syncedAt) < SYNC_EVERY_MS) return;
+      tried = Date.now();
+      sync().catch(() => {});
+    };
+    document.addEventListener("visibilitychange", back);
+    return () => document.removeEventListener("visibilitychange", back);
   }, [sync]);
 
   // Look up the whole library in the background, watchlist first, so filters
@@ -188,6 +239,9 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
         throw new Error("That's your own library. Add someone else's.");
     };
     const persist = () => void navigator.storage?.persist?.().catch(() => {});
+    const askFirst = (sure: boolean, text: string) => {
+      if (!sure && current.current && current.current.profile.origin !== "sample") throw new Replaces(text);
+    };
 
     return {
       status,
@@ -197,14 +251,15 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
       index,
       sync,
 
-      async importZip(file) {
+      async importZip(file, sure = false) {
         const { parseExportZip, mergeFeed } = await import("@/lib/import");
         const { films: parsed, summary } = await parseExportZip(file);
         const old = current.current;
         const sameUser = old && old.profile.origin !== "sample" && (!summary.username || !old.profile.username || old.profile.username.toLowerCase() === summary.username.toLowerCase());
+        if (!sameUser) askFirst(sure, `That's ${summary.username}'s export. It would replace your films with theirs.`);
         // Keep anything logged since the export was made.
         const merged = sameUser ? mergeFeed(parsed, old.films.filter((f) => f.source === "rss")).films : parsed;
-        await save({
+        await save(() => ({
           films: merged,
           profile: {
             username: summary.username ?? (sameUser ? old.profile.username : null),
@@ -213,48 +268,48 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
             importedAt: now(),
             syncedAt: null,
           },
-        });
+        }));
         persist();
         void sync().catch(() => {});
         return summary;
       },
 
-      async startWithFeed(username) {
+      async startWithFeed(username, sure = false) {
+        askFirst(sure, "This replaces the films you've brought in with just the latest diary entries, and no watchlist.");
         const feed = await fetchFeed(username);
-        if (feed.films.length === 0) {
+        if (feed.length === 0) {
           throw new Error("That profile's diary is empty or private, so there's nothing to go on. Upload your export instead.");
         }
-        await save({
-          films: feed.films,
-          profile: { username, avatar: feed.avatar, origin: "feed", importedAt: now(), syncedAt: now() },
-        });
+        await save(() => ({
+          films: feed,
+          profile: { username, avatar: null, origin: "feed", importedAt: now(), syncedAt: now() },
+        }));
         persist();
-        return feed.films.length;
+        return feed.length;
       },
 
       async startWithSample() {
         const { sampleLibrary } = await import("@/lib/sample");
-        await save({
+        await save(() => ({
           films: sampleLibrary(),
           profile: { username: null, avatar: null, origin: "sample", importedAt: now(), syncedAt: now() },
-        });
+        }));
       },
 
-      updateProfile(patch) {
-        const lib = current.current;
-        if (lib) void save({ ...lib, profile: { ...lib.profile, ...patch } });
+      async updateProfile(patch) {
+        await save((lib) => lib && { ...lib, profile: { ...lib.profile, ...patch } });
       },
 
       async addFriend(username) {
         notMe(username);
         const feed = await fetchFeed(username);
-        if (feed.films.length === 0) throw new Error(`${username}'s diary is empty or private.`);
+        if (feed.length === 0) throw new Error(`${username}'s diary is empty or private.`);
         const old = friendsRef.current.find((f) => f.username.toLowerCase() === username.toLowerCase());
         const { mergeFeed } = await import("@/lib/import");
         const friend: Friend = old
-          ? { ...old, avatar: feed.avatar, films: mergeFeed(old.films, feed.films).films }
-          : { username, avatar: feed.avatar, origin: "feed", addedAt: now(), films: feed.films };
-        saveFriends([...friendsRef.current.filter((f) => f !== old), friend]);
+          ? { ...old, films: mergeFeed(old.films, feed).films, unnamed: false }
+          : { username, avatar: null, origin: "feed", addedAt: now(), films: feed };
+        await saveFriends((list) => [...list.filter((f) => f.username.toLowerCase() !== username.toLowerCase()), friend]);
         return friend;
       },
 
@@ -264,33 +319,43 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
         const username = summary.username ?? (fallbackName || "Friend");
         notMe(username);
         const old = friendsRef.current.find((f) => f.username.toLowerCase() === username.toLowerCase());
-        const friend: Friend = { username, avatar: old?.avatar ?? null, origin: "zip", addedAt: now(), films: theirs };
-        saveFriends([...friendsRef.current.filter((f) => f !== old), friend]);
+        const friend: Friend = { username, avatar: old?.avatar ?? null, origin: "zip", addedAt: now(), films: theirs, unnamed: !summary.username };
+        await saveFriends((list) => [...list.filter((f) => f.username.toLowerCase() !== username.toLowerCase()), friend]);
         return friend;
       },
 
       removeFriend(username) {
-        saveFriends(friendsRef.current.filter((f) => f.username !== username));
+        void saveFriends((list) => list.filter((f) => f.username !== username)).catch(() => {});
       },
 
       exportBackup() {
-        const backup: Backup = { app: "letterboxd-night", version: 1, ...current.current!, friends: friendsRef.current };
+        const extras = Object.fromEntries(EXTRAS.map((k) => [k, localStorage.getItem(k)]));
+        const backup: Backup = { app: "letterboxd-night", version: 1, ...current.current!, friends: friendsRef.current, extras };
         return new Blob([JSON.stringify(backup)], { type: "application/json" });
       },
 
-      async restoreBackup(file) {
+      async restoreBackup(file, sure = false) {
         const backup = await file.text().then(JSON.parse).catch(() => null) as Backup | null;
         if (backup?.app !== "letterboxd-night" || !Array.isArray(backup.films) || !backup.profile) {
           throw new Error("That isn't a backup from this app.");
         }
-        await save({ films: backup.films, profile: backup.profile });
-        saveFriends(Array.isArray(backup.friends) ? backup.friends : []);
+        askFirst(sure, "This replaces the films and friends on this device with the ones in that backup.");
+        await save(() => ({ films: backup.films, profile: backup.profile }));
+        await saveFriends(() => (Array.isArray(backup.friends) ? backup.friends : []));
+        try {
+          for (const k of EXTRAS) {
+            const v = backup.extras?.[k];
+            if (typeof v === "string") localStorage.setItem(k, v);
+          }
+        } catch {}
         persist();
         return backup.films.length;
       },
 
       async reset() {
-        await Promise.all([kvDelete("library"), kvDelete("friends"), kvDelete("meta")]);
+        await Promise.all([kvDelete("library"), kvDelete("friends"), kvDelete("meta")]).catch(() => {
+          throw new Error("That didn't work. Close the app, open it again and try once more.");
+        });
         current.current = null;
         friendsRef.current = [];
         clearMeta();
@@ -298,6 +363,7 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
           localStorage.clear();
           sessionStorage.clear();
         } catch {}
+        setTonight(null);
         setSaved(null);
         setFriends([]);
         setStatus("empty");
@@ -310,7 +376,17 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
     <Ctx.Provider value={value}>
       {/* The marker lets tests wait for the library without guessing at timings. */}
       <div data-library={status} className="contents">
-        {children}
+        {status === "failed" ? (
+          <main id="main" className="page" role="alert">
+            <h1 className="h1">Your films didn&apos;t open</h1>
+            <p className="lede mt-4">Nothing has been deleted. If this keeps happening, close the app and open it again.</p>
+            <button type="button" className="btn-ticket mt-7" onClick={() => location.reload()}>
+              Try again
+            </button>
+          </main>
+        ) : (
+          children
+        )}
       </div>
     </Ctx.Provider>
   );

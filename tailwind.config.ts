@@ -2,6 +2,7 @@ import type { Config } from "tailwindcss";
 
 const config: Config = {
   content: ["./src/**/*.{ts,tsx}"],
+  future: { hoverOnlyWhenSupported: true },
   theme: {
     extend: {
       colors: {
@@ -21,7 +22,8 @@ const config: Config = {
         sm: ["0.9375rem", "1.4rem"],
       },
       maxWidth: { page: "77.5rem" },
-      screens: { xs: "420px" },
+      // `short`: a phone with little height to spare, such as any iPhone while Safari's bars are showing.
+      screens: { xs: "420px", short: { raw: "(max-width: 639px) and (max-height: 700px)" } },
     },
   },
   plugins: [],

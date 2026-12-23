@@ -6,6 +6,7 @@ import { DealProblem, GameShell, NotEnough, useDeal, useSource, Winner } from "@
 import { Poster } from "@/components/Poster";
 import { DEAL_KEY } from "@/lib/early";
 import { buzz } from "@/lib/haptics";
+import { inRow } from "@/lib/near";
 import type { Candidate } from "@/lib/types";
 
 const LOOPS = 4;
@@ -18,10 +19,14 @@ export function Wheel() {
   const [spinning, setSpinning] = useState(false);
   const [winner, setWinner] = useState<Candidate | null>(null);
   const films = deal.films ?? [];
+  // The page opens on the posters you can see. The rest follow once it has settled, so the reel never spins blank.
+  const [warm, setWarm] = useState(false);
 
   useEffect(() => {
     setWinner(null);
     setSpinning(false);
+    const t = setTimeout(() => setWarm(true), 1500);
+    return () => clearTimeout(t);
   }, [deal.films]);
 
   const spin = () => {
@@ -65,7 +70,7 @@ export function Wheel() {
                 {Array.from({ length: LOOPS }, () => films)
                   .flat()
                   .map((f, i) => (
-                    <Poster key={i} film={f} meta={f.meta} eager={i < 5 || spinning} sizes="(min-width: 640px) 180px, 110px" className="w-[7.5rem] shrink-0 !rounded-sm sm:w-44" />
+                    <Poster key={i} film={f} meta={f.meta} eager={i < inRow(5, 7) || warm || spinning} sizes="(min-width: 640px) 180px, 110px" className="w-[7.5rem] shrink-0 !rounded-sm sm:w-44" />
                   ))}
               </div>
             </div>
@@ -75,7 +80,7 @@ export function Wheel() {
               <span className="absolute -bottom-px left-1/2 -translate-x-1/2 border-x-[11px] border-b-[13px] border-x-transparent border-b-ticket" />
             </div>
           </div>
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
+          <div className="mt-8 flex flex-wrap items-center justify-center gap-4 short:mt-5">
             <button type="button" className="btn-ticket min-w-44 !text-xl" onClick={spin} disabled={spinning}>
               {spinning ? "Rolling" : "Spin"}
             </button>
