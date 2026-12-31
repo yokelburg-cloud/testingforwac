@@ -14,7 +14,7 @@ export async function POST(request: Request) {
   if (!body.success) return NextResponse.json({ error: body.error.issues[0].message }, { status: 400 });
   if (!tmdbKey()) return NextResponse.json({ error: "Film search isn't set up on this site yet." }, { status: 503 });
   const genres = new Map(Object.entries(body.data.affinity).map(([g, d]) => [Number(g), d]));
-  return NextResponse.json(
-    await searchDescription(parseDescription(body.data.text), { average: null, genres, decades: new Map() })
-  );
+  const found = await searchDescription(parseDescription(body.data.text), { average: null, genres, decades: new Map() });
+  if (!found) return NextResponse.json({ error: "TMDB didn't answer. Try again in a minute." }, { status: 502 });
+  return NextResponse.json(found);
 }

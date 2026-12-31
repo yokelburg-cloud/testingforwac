@@ -5,7 +5,7 @@ import { eraDates, fits, inEra, MOOD_GENRES, RUNTIME_MAX } from "@/lib/filters";
 import { resolveFilm, resolveMovie } from "@/lib/match";
 import { dailyRoll, tasteReasons, tasteScore, type Taste } from "@/lib/recommend";
 import { deriveSlug } from "@/lib/slug";
-import { getCultKeywordId, mapLimit, movieById, tmdbGet, tmdbKey, toMeta, yearOf, type TmdbMovie } from "@/lib/tmdb";
+import { getCultKeywordId, mapLimit, movieById, pagesIn, tmdbGet, tmdbKey, toMeta, yearOf, type Page, type TmdbMovie } from "@/lib/tmdb";
 import type { Candidate, FilmRef, TonightFilters } from "@/lib/types";
 
 /**
@@ -37,8 +37,6 @@ export function toCandidate(m: TmdbMovie, base: number, taste: Taste, lead: stri
   };
 }
 
-type Results = { results?: TmdbMovie[] };
-
 /** Null if there's nothing to show because TMDB didn't answer. An empty list means nothing fits. */
 export async function discover(
   filters: TonightFilters,
@@ -48,11 +46,9 @@ export async function discover(
 ): Promise<Candidate[] | null> {
   if (!tmdbKey()) return [];
 
-  const shared: Record<string, string> = {
-    include_adult: "false",
-    sort_by: "vote_average.desc",
-    page: String(((Math.floor(Date.now() / 86_400_000) + page - 1) % 5) + 1),
-  };
+  const shared: Record<string, string> = { include_adult: "false", sort_by: "vote_average.desc" };
+  // The first five pages of each list take turns, one a day.
+  const turn = (Math.floor(Date.now() / 86_400_000) + page - 1) % 5;
   const { want, avoid } = MOOD_GENRES[filters.mood];
   const liked = [...taste.genres].filter(([, d]) => d >= 0.1).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([g]) => g);
   const genres = want.length ? want : liked;
@@ -70,7 +66,11 @@ export async function discover(
 
   let unanswered = false;
   const lane = async (params: Record<string, string>, base: number, why: (score: string) => string) => {
-    const data = await tmdbGet<Results>("/discover/movie", { ...shared, ...params });
+    const ask = (n: number) => tmdbGet<Page>("/discover/movie", { ...shared, ...params, page: String(n + 1) });
+    let data = await ask(turn);
+    // A narrow choice has fewer pages than that, so only those take turns.
+    const pages = data ? pagesIn(data) : 0;
+    if (pages && turn >= pages) data = await ask(turn % pages);
     if (!data) unanswered = true;
     return (data?.results ?? []).map((m) => toCandidate(m, base, taste, [why((m.vote_average ?? 0).toFixed(1))]));
   };
@@ -80,7 +80,7 @@ export async function discover(
       seeds.map(async (seed) => {
         const found = await resolveFilm(seed.title, seed.year).catch(() => null);
         // Nothing comes of a series. TMDB only has films like a film.
-        const data = found && found.id > 0 ? await tmdbGet<Results>(`/movie/${found.id}/recommendations`) : null;
+        const data = found && found.id > 0 ? await tmdbGet<Page>(`/movie/${found.id}/recommendations`) : null;
         return (data?.results ?? []).slice(0, 12).map((m) => toCandidate(m, 3.5, taste, [`Because you loved ${seed.title}.`]));
       })
     );
@@ -92,11 +92,12 @@ export async function discover(
     const picks = CATALOG.filter((e) => e.m.includes(filters.mood) && inEra(e.y, filters.era))
       .sort((a, b) => dailyRoll(b.t) - dailyRoll(a.t))
       .slice(0, 10);
-    const found = await mapLimit(picks, 10, (e) => resolveMovie(e.t, e.y));
+    const found = await mapLimit(picks, 10, (e) => resolveMovie(e.t, e.y).catch(() => null));
     return found.map((m) => m && toCandidate(m, 2.5, taste, []));
   };
 
   const cult = await getCultKeywordId();
+  if (cult === undefined) unanswered = true;
   const lanes = await Promise.all([
     loved(),
     tagged(),

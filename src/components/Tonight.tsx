@@ -3,7 +3,7 @@
 import { ChevronDown, RotateCcw, Search, Ticket, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { Auditorium } from "@/components/Auditorium";
 import { useFilmSheet } from "@/components/FilmSheet";
@@ -383,18 +383,23 @@ function Describe() {
   const id = useId();
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [failed, setFailed] = useState<{ query: string; error: string } | null>(null);
   const [result, setResult] = useState<Described | null>(null);
+  // The words being looked up. Newer ones take their place and Clear drops them, and then their answer doesn't count.
+  const asked = useRef<string | null>(null);
 
   async function search(query: string) {
-    if (busy || !query.trim()) return;
+    if (!query.trim() || query === asked.current) return;
+    asked.current = query;
+    setText(query);
     setBusy(true);
-    setError(null);
+    setFailed(null);
     try {
       const json = await postJson<{ understood: string[]; ignored: string[]; ids: number[]; films: Candidate[] }>("/api/describe", {
         text: query,
         affinity: Object.fromEntries([...taste.genres].map(([g, d]) => [g, Math.round(d * 100) / 100])),
       });
+      if (asked.current !== query) return;
       seedMeta(json.films);
       const ids = new Set(json.ids);
       const mine = new Map<string, Candidate>();
@@ -413,9 +418,14 @@ function Describe() {
         fresh: json.films.filter((f) => !findFilm(index, f)).slice(0, 12),
       });
     } catch (e) {
-      setError(e instanceof Error ? e.message : "That didn't work. Try again.");
+      if (asked.current !== query) return;
+      setResult(null); // The last search's films would look like this one's.
+      setFailed({ query, error: e instanceof Error ? e.message : "That didn't work. Try again." });
     } finally {
-      setBusy(false);
+      if (asked.current === query) {
+        asked.current = null;
+        setBusy(false);
+      }
     }
   }
 
@@ -439,7 +449,7 @@ function Describe() {
           {busy ? <Spinner label="" /> : <Search className="h-5 w-5" aria-hidden />}
         </button>
       </form>
-      {!result && !error && (
+      {!result && !failed && (
         <p className="mt-2 text-dust">
           Try{" "}
           {IDEAS.map((idea, i) => (
@@ -448,10 +458,7 @@ function Describe() {
               <button
                 type="button"
                 className="inline min-h-8 text-left text-screen underline decoration-velvet-500 decoration-2 underline-offset-4 hover:decoration-ticket"
-                onClick={() => {
-                  setText(idea);
-                  void search(idea);
-                }}
+                onClick={() => void search(idea)}
               >
                 {idea}
               </button>
@@ -460,9 +467,9 @@ function Describe() {
           .
         </p>
       )}
-      {error && (
+      {failed && (
         <div className="mt-4 max-w-2xl">
-          <ErrorNote onRetry={() => search(text)}>{error}</ErrorNote>
+          <ErrorNote onRetry={() => search(text.trim() ? text : failed.query)}>{failed.error}</ErrorNote>
         </div>
       )}
       {result && (
@@ -476,6 +483,8 @@ function Describe() {
               type="button"
               className="btn-text"
               onClick={() => {
+                asked.current = null;
+                setBusy(false);
                 setResult(null);
                 setText("");
               }}

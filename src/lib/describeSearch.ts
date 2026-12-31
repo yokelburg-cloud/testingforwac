@@ -4,9 +4,9 @@ import type { Criteria } from "@/lib/describe";
 import { minutes } from "@/lib/filters";
 import { toCandidate } from "@/lib/discover";
 import { GENRE_NAMES } from "@/lib/genres";
-import { resolveMovie } from "@/lib/match";
+import { ask, resolveMovie } from "@/lib/match";
 import type { Taste } from "@/lib/recommend";
-import { mapLimit, runtimeOf, tmdbGet, yearOf, type TmdbMovie } from "@/lib/tmdb";
+import { mapLimit, pagesIn, runtimeOf, tmdbGet, yearOf, type Page } from "@/lib/tmdb";
 import type { Candidate } from "@/lib/types";
 
 export interface DescribeResult {
@@ -24,28 +24,43 @@ const LANGUAGE_NAMES = new Intl.DisplayNames(["en"], { type: "language" });
 async function keywordId(topic: string): Promise<number | null> {
   const singular = topic.replace(/ies$/, "y").replace(/([^s])s$/, "$1");
   for (const q of new Set([topic, singular])) {
-    const data = await tmdbGet<{ results?: { id: number; name: string }[] }>("/search/keyword", { query: q });
-    const hit = data?.results?.find((k) => [topic, singular].includes(k.name.toLowerCase()));
+    const data = await ask<{ results?: { id: number; name: string }[] }>("/search/keyword", { query: q });
+    const hit = data.results?.find((k) => [topic, singular].includes(k.name.toLowerCase()));
     if (hit) return hit.id;
   }
   return null;
 }
 
-export async function searchDescription(c: Criteria, taste: Taste): Promise<DescribeResult> {
+/** The first pages of a list, with null for any that TMDB didn't answer for. */
+const firstPages = (count: number, path: string, params: Record<string, string> = {}) =>
+  Promise.all(Array.from({ length: count }, (_, i) => tmdbGet<Page>(path, { ...params, page: String(i + 1) })));
+
+/** Whether a page that didn't come could have had films on it. */
+function cutShort(list: (Page | null)[]): boolean {
+  const known = list.find((page) => page !== null);
+  const length = known ? pagesIn(known) : Infinity;
+  return list.some((page, i) => !page && i < length);
+}
+
+/** Null if there's nothing to show because TMDB didn't answer. No films means nothing fits. */
+export async function searchDescription(c: Criteria, taste: Taste): Promise<DescribeResult | null> {
   const understood: string[] = [];
   const ignored: string[] = [];
   const params: Record<string, string> = { include_adult: "false", sort_by: "vote_count.desc" };
 
-  const [person, liked, topics] = await Promise.all([
+  const named = await Promise.all([
     c.person
-      ? tmdbGet<{ results?: { id: number; name: string; known_for_department?: string }[] }>("/search/person", {
+      ? ask<{ results?: { id: number; name: string; known_for_department?: string }[] }>("/search/person", {
           query: c.person.name,
           include_adult: "false",
-        }).then((d) => d?.results?.[0] ?? null)
+        }).then((d) => d.results?.[0] ?? null)
       : null,
     c.like ? resolveMovie(c.like, null) : null,
     Promise.all(c.topics.map(async (t) => ({ t, id: await keywordId(t) }))),
-  ]);
+  ]).catch(() => null);
+  // Without an answer to all of these, it can't say what it doesn't recognise.
+  if (!named) return null;
+  const [person, liked, topics] = named;
 
   if (liked) understood.push(`films like ${liked.title}`);
   else if (c.like) ignored.push(c.like);
@@ -91,14 +106,14 @@ export async function searchDescription(c: Criteria, taste: Taste): Promise<Desc
   const narrow = Boolean(person || found.length);
   params["vote_count.gte"] = narrow ? "20" : "200";
 
-  let movies: TmdbMovie[];
+  const lists = await Promise.all(
+    liked
+      ? ["recommendations", "similar"].map((kind) => firstPages(2, `/movie/${liked.id}/${kind}`))
+      : [firstPages(4, "/discover/movie", params)]
+  );
+  let movies = lists.flat().flatMap((page) => page?.results ?? []);
   if (liked) {
-    const lists = await Promise.all(
-      ["recommendations", "similar"].flatMap((kind) =>
-        [1, 2].map((page) => tmdbGet<{ results?: TmdbMovie[] }>(`/movie/${liked.id}/${kind}`, { page: String(page) }))
-      )
-    );
-    movies = lists.flatMap((l) => l?.results ?? []).filter((m) => {
+    movies = movies.filter((m) => {
       const y = yearOf(m);
       const g = m.genre_ids ?? [];
       return (
@@ -109,15 +124,7 @@ export async function searchDescription(c: Criteria, taste: Taste): Promise<Desc
         (!c.language || (c.language === "foreign" ? m.original_language !== "en" : m.original_language === c.language))
       );
     });
-  } else {
-    const pages = await Promise.all(
-      [1, 2, 3, 4].map((page) =>
-        tmdbGet<{ results?: TmdbMovie[] }>("/discover/movie", { ...params, page: String(page) })
-      )
-    );
-    movies = pages.flatMap((p) => p?.results ?? []);
-    if (c.language === "foreign") movies = movies.filter((m) => m.original_language !== "en");
-  }
+  } else if (c.language === "foreign") movies = movies.filter((m) => m.original_language !== "en");
 
   const unique = [...new Map(movies.map((m) => [m.id, m])).values()];
   const ranked = unique
@@ -132,5 +139,7 @@ export async function searchDescription(c: Criteria, taste: Taste): Promise<Desc
     const r = f.meta!.runtime;
     return r === null || ((!c.maxMinutes || r <= c.maxMinutes) && (!c.minMinutes || r >= c.minMinutes));
   };
-  return { understood, ignored, ids: unique.map((m) => m.id), films: ranked.filter(fitsLength) };
+  const films = ranked.filter(fitsLength);
+  if (films.length === 0 && lists.some(cutShort)) return null;
+  return { understood, ignored, ids: unique.map((m) => m.id), films };
 }

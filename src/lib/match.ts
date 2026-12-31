@@ -55,7 +55,7 @@ const asFilm = ({ name, original_name, first_air_date, genre_ids = [], ...rest }
 });
 
 /** No answer isn't the same as no such film, so it's an error here, and the app can ask again later. */
-async function ask<T>(path: string, params?: Record<string, string>): Promise<T> {
+export async function ask<T>(path: string, params?: Record<string, string>): Promise<T> {
   const data = await tmdbGet<T>(path, params);
   if (!data) throw new Error("TMDB didn't answer.");
   return data;
@@ -190,18 +190,17 @@ async function partCalled(name: string, series: Found, year: number): Promise<Fo
   return null;
 }
 
-/** The film with this name and year. Without a year, the best known one. */
+/**
+ * The film with this name and year. Without a year, the best known one.
+ * Null if TMDB doesn't have it, and an error if TMDB doesn't answer.
+ */
 export async function resolveMovie(name: string, year: number | null): Promise<TmdbMovie | null> {
-  try {
-    if (year) return await match(name, year, false);
-    const found = await search(name);
-    if (found.length === 0) return null;
-    // People shorten names. TMDB's own first choice wins if it's a hundred times better known than the one that fits.
-    const best = likeliest(found, name, null);
-    return best && best.score >= fame(found[0]) - 2 ? best.film : found[0];
-  } catch {
-    return null;
-  }
+  if (year) return match(name, year, false);
+  const found = await search(name);
+  if (found.length === 0) return null;
+  // People shorten names. TMDB's own first choice wins if it's a hundred times better known than the one that fits.
+  const best = likeliest(found, name, null);
+  return best && best.score >= fame(found[0]) - 2 ? best.film : found[0];
 }
 
 /**

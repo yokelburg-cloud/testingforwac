@@ -64,6 +64,16 @@ export interface TmdbMovie {
   belongs_to_collection?: { id: number } | null;
 }
 
+/** A page of a list of films. */
+export interface Page {
+  results?: TmdbMovie[];
+  total_pages?: number;
+  total_results?: number;
+}
+
+/** How many pages of films the list has. TMDB says one even if there are none. */
+export const pagesIn = (page: Page): number => (page.total_results && page.total_pages) || 0;
+
 export const yearOf = (m: { release_date?: string }) => Number(m.release_date?.slice(0, 4)) || null;
 
 export function toMeta(m: TmdbMovie, runtime?: number | null): FilmMeta {
@@ -102,13 +112,12 @@ export async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) =>
 
 let cultKeywordId: number | null | undefined;
 
-/** TMDB's id for the "cult film" keyword, looked up once. */
-export async function getCultKeywordId(): Promise<number | null> {
+/** TMDB's id for the "cult film" keyword, looked up once. Undefined if TMDB didn't answer. */
+export async function getCultKeywordId(): Promise<number | null | undefined> {
   if (cultKeywordId !== undefined) return cultKeywordId;
   const data = await tmdbGet<{ results?: { id: number; name: string }[] }>("/search/keyword", {
     query: "cult film",
   });
-  if (!data) return null;
-  cultKeywordId = data.results?.find((k) => k.name.toLowerCase() === "cult film")?.id ?? null;
+  if (data) cultKeywordId = data.results?.find((k) => k.name.toLowerCase() === "cult film")?.id ?? null;
   return cultKeywordId;
 }
