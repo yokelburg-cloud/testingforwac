@@ -54,6 +54,7 @@ export interface FilmRef {
 
 /** What TMDB knows about a film. Cached on the device once looked up. */
 export interface FilmMeta {
+  /** TMDB's number for it. Below zero for a series or part of one, which TMDB numbers separately. */
   id: number;
   poster: string | null;
   backdrop: string | null;
@@ -160,7 +161,7 @@ export const STREMIO_SEARCH_URL = (title: string) =>
  */
 export function letterboxdUrl(title: string, uri?: string | null, tmdbId?: number | null): string {
   if (uri) return uri;
-  if (tmdbId) return `https://letterboxd.com/tmdb/${tmdbId}/`;
+  if (tmdbId && tmdbId > 0) return `https://letterboxd.com/tmdb/${tmdbId}/`;
   return `https://letterboxd.com/search/films/${encodeURIComponent(title)}/`;
 }
 

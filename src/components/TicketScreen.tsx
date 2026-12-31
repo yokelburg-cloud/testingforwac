@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 
 import { Auditorium } from "@/components/Auditorium";
 import { useFilmSheet } from "@/components/FilmSheet";
-import { minutes } from "@/lib/filters";
+import { inOneSitting, minutes } from "@/lib/filters";
 import { useMeta } from "@/lib/meta";
 import { shareText } from "@/lib/share";
 import { setTonight, startAt, useTonight } from "@/lib/tonight";
@@ -39,7 +39,8 @@ export function TicketScreen() {
     );
   }
 
-  const ends = meta?.runtime ? film.startedAt + meta.runtime * 60_000 : null;
+  const sitting = inOneSitting(meta?.runtime);
+  const ends = sitting && film.startedAt + sitting * 60_000;
   const share = async () => {
     const text = `Tonight: ${film.title}${film.year ? ` (${film.year})` : ""}, ${clock(film.startedAt)}${ends ? ` to ${clock(ends)}` : ""}.`;
     if ((await shareText(text, letterboxdUrl(film.title, film.uri, meta?.id))) === "copied") {

@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
 
+import { lengthOf, resolveFilm } from "@/lib/match";
 import { rateLimit } from "@/lib/rateLimit";
 import { filmsRequestSchema } from "@/lib/schemas";
-import { mapLimit, resolveMovie, runtimeOf, tmdbKey, toMeta } from "@/lib/tmdb";
+import { mapLimit, tmdbKey, toMeta } from "@/lib/tmdb";
 import type { FilmMeta } from "@/lib/types";
 
-/** POST /api/films: posters, genres, runtimes and scores for up to 40 films. */
+/** POST /api/films: posters, genres, runtimes and scores for up to 40 films. Ones TMDB didn't answer for are left out. */
 export async function POST(request: Request) {
   const limited = rateLimit(request, "batch");
   if (limited) return limited;
@@ -15,8 +16,12 @@ export async function POST(request: Request) {
 
   const films: Record<string, FilmMeta | null> = {};
   await mapLimit(body.data.items, 16, async ({ slug, title, year }) => {
-    const movie = await resolveMovie(title, year);
-    films[slug] = movie ? toMeta(movie, await runtimeOf(movie.id)) : null;
+    try {
+      const found = await resolveFilm(title, year);
+      films[slug] = found && toMeta(found, await lengthOf(found));
+    } catch {
+      // Left out, so the app keeps what it has and asks again another time.
+    }
   });
   return NextResponse.json({ enabled: true, films });
 }

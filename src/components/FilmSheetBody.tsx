@@ -10,7 +10,7 @@ import { ErrorNote } from "@/components/ui";
 import { minutes } from "@/lib/filters";
 import { GENRE_NAMES } from "@/lib/genres";
 import { useLibrary } from "@/lib/library";
-import { findFilm, seedMeta, useMeta } from "@/lib/meta";
+import { findFilm, isDoubtful, metaOf, seedMeta, useMeta } from "@/lib/meta";
 import { setTonight } from "@/lib/tonight";
 import { letterboxdUrl, posterSrc, stillSrc, STREMIO_SEARCH_URL, type FilmDetails, type FilmMeta, type FilmRef, type Provider } from "@/lib/types";
 
@@ -77,13 +77,24 @@ export default function FilmSheetBody({
     };
   }, []);
 
-  const id = known?.id ?? meta?.id;
+  // A film in the library goes by what's saved for it. The card may have been drawn before that was put right.
+  const saved = metaOf(film.slug);
+  const id = (mine && saved !== undefined ? saved : (known ?? meta))?.id;
   useEffect(() => {
-    if (cache.has(film.slug)) return;
+    const kept = cache.get(film.slug);
+    if (kept) {
+      // An earlier request can come back after a later one has failed.
+      setDetails(kept);
+      setError(null);
+      return;
+    }
     if (meta === undefined && !known) return; // wait for the lookup to say which film this is
     let live = true;
     setError(null);
-    const query = id ? `id=${id}` : new URLSearchParams({ title: film.title, year: String(film.year ?? "") }).toString();
+    // Suggestions come with TMDB's own details. Only a film from Letterboxd can have been taken for another.
+    const unsure = isDoubtful(film.slug) && (mine || !known);
+    // By its number if it's a film and we're sure which. Otherwise by name, which also finds series.
+    const query = id && id > 0 && !unsure ? `id=${id}` : new URLSearchParams({ title: film.title, year: String(film.year ?? "") }).toString();
     fetch(`/api/film?${query}`)
       .then(async (r) => {
         const json = await r.json().catch(() => ({}));
@@ -260,7 +271,7 @@ export default function FilmSheetBody({
                       ))}
                     </p>
                   )}
-                  <ul className="scroll-row -mx-5 px-5 sm:-mx-8 sm:px-8">
+                  <ul className="scroll-row -mx-5 scroll-pl-5 px-5 sm:-mx-8 sm:scroll-pl-8 sm:px-8">
                     {details.cast.map((c) => (
                       <li key={c.id} className="w-[5.5rem]">
                         <Link href={`/people?id=${c.id}`} onClick={onLeave} className="block">

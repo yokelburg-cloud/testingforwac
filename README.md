@@ -46,6 +46,8 @@ The Supabase and Gemini variables from earlier versions are no longer used.
   when you reach for them.
 - `src/lib/library.tsx` holds the library, saved in the browser's IndexedDB.
 - `src/lib/import.ts` reads the export ZIP in the browser. The file is never uploaded.
+- `src/lib/match.ts` decides which TMDB entry a film from Letterboxd is. Letterboxd has some series among its
+  films. TMDB numbers those separately, so here they have numbers below zero.
 - `src/app/api/*` are small, rate-limited routes that look things up on TMDB and read public
   Letterboxd feeds. They save nothing about the visitor. The limits count requests from each internet
   address, in memory only.

@@ -4,8 +4,9 @@ import type { Criteria } from "@/lib/describe";
 import { minutes } from "@/lib/filters";
 import { toCandidate } from "@/lib/discover";
 import { GENRE_NAMES } from "@/lib/genres";
+import { resolveMovie } from "@/lib/match";
 import type { Taste } from "@/lib/recommend";
-import { mapLimit, resolveMovie, runtimeOf, tmdbGet, yearOf, type TmdbMovie } from "@/lib/tmdb";
+import { mapLimit, runtimeOf, tmdbGet, yearOf, type TmdbMovie } from "@/lib/tmdb";
 import type { Candidate } from "@/lib/types";
 
 export interface DescribeResult {

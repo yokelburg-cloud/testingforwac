@@ -10,7 +10,7 @@ import { useFilmSheet } from "@/components/FilmSheet";
 import { PosterCard, PosterGrid, PosterSkeletons } from "@/components/Poster";
 import { ErrorNote, Spinner } from "@/components/ui";
 import { postJson, useDiscover, useRanked, useTaste } from "@/lib/engine";
-import { DEFAULT_FILTERS, ERA_OPTIONS, LANGUAGE_OPTIONS, minutes, MOOD_OPTIONS, RUNTIME_OPTIONS } from "@/lib/filters";
+import { DEFAULT_FILTERS, ERA_OPTIONS, inOneSitting, LANGUAGE_OPTIONS, minutes, MOOD_OPTIONS, RUNTIME_OPTIONS } from "@/lib/filters";
 import { GENRE_NAMES } from "@/lib/genres";
 import { buzz } from "@/lib/haptics";
 import { EARLY_WORDS, FACTS_CLASS, HERO_KEY, titleClass, WHY_CLASS, type SavedHero } from "@/lib/hero";
@@ -155,11 +155,12 @@ function Picker() {
   const genres = (meta?.genres ?? []).slice(0, 2).map((g) => GENRE_NAMES[g]).filter(Boolean);
   const mins = meta?.runtime ?? null;
   const basics = pick ? [pick.year?.toString(), mins ? minutes(mins) : null, genres.join(", ")].filter((f): f is string => Boolean(f)) : [];
-  const facts = mins ? [...basics, `ends ${clock(Date.now() + mins * 60_000)}`] : basics;
+  const sitting = inOneSitting(mins);
+  const facts = sitting ? [...basics, `ends ${clock(Date.now() + sitting * 60_000)}`] : basics;
   const why = pick?.reasons.slice(0, 2).join(" ") ?? "";
 
   // Remember today's pick for the first paint of the next visit.
-  const hero = pick && isDefault ? { slug: pick.slug, path: meta?.backdrop ?? null, title: pick.title, facts: basics, mins, why } : null;
+  const hero = pick && isDefault ? { slug: pick.slug, path: meta?.backdrop ?? null, title: pick.title, facts: basics, mins: sitting, why } : null;
   const heroJson = hero && JSON.stringify({ day: new Date().toDateString(), ...hero } satisfies SavedHero);
   useEffect(() => {
     if (!heroJson) return;

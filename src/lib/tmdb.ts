@@ -1,6 +1,5 @@
 import "server-only";
 
-import { normTitle } from "@/lib/slug";
 import type { FilmMeta } from "@/lib/types";
 
 /** Shared access to TMDB's official API. The key never leaves the server. */
@@ -26,7 +25,8 @@ export async function tmdbGet<T>(path: string, params: Record<string, string> = 
     try {
       const res = await fetch(`${BASE}${path}?${new URLSearchParams({ ...params, api_key: key })}`, {
         signal: AbortSignal.timeout(TIMEOUT_MS),
-        next: { revalidate: 86_400 },
+        // A series can be over the 2 MB Next will keep, and then it logs the address, key and all.
+        next: { revalidate: path.startsWith("/tv/") ? 0 : 86_400 },
       });
       if (res.status === 429 || res.status >= 500) {
         await new Promise((r) => setTimeout(r, 400));
@@ -76,41 +76,6 @@ export function toMeta(m: TmdbMovie, runtime?: number | null): FilmMeta {
     vote: m.vote_average && (m.vote_count ?? 99) >= 10 ? Math.round(m.vote_average * 10) / 10 : null,
     runtime: runtime ?? (m.runtime || null),
   };
-}
-
-/**
- * Find the TMDB entry for a film. Prefers an exact title within a year of the
- * date given: showing no poster beats showing another film's.
- */
-export async function resolveMovie(title: string, year: number | null): Promise<TmdbMovie | null> {
-  const want = normTitle(title);
-  const near = (m: TmdbMovie) => {
-    const y = yearOf(m);
-    return !year || !y || Math.abs(y - year) <= 1;
-  };
-  const exact = (m: TmdbMovie) =>
-    normTitle(m.title ?? "") === want || normTitle(m.original_title ?? "") === want;
-  const rank = (a: TmdbMovie, b: TmdbMovie) =>
-    (year ? Number(yearOf(b) === year) - Number(yearOf(a) === year) : 0) || (b.vote_count ?? 0) - (a.vote_count ?? 0);
-
-  const search = async (params: Record<string, string>) =>
-    (
-      await tmdbGet<{ results?: TmdbMovie[] }>("/search/movie", {
-        query: title,
-        include_adult: "false",
-        ...params,
-      })
-    )?.results?.filter(near) ?? [];
-
-  const first = await search(year ? { year: String(year) } : {});
-  const best = first.filter(exact).sort(rank)[0];
-  if (best && (!year || (best.vote_count ?? 0) >= 10)) return best;
-
-  // The two sites often date a film a year apart. If the exact match is
-  // something almost nobody has seen, a well-known namesake is the likelier one.
-  const wider = year ? (await search({})).filter(exact).sort((a, b) => (b.vote_count ?? 0) - (a.vote_count ?? 0)) : [];
-  if (best) return (wider[0]?.vote_count ?? 0) >= 100 ? wider[0] : best;
-  return wider[0] ?? first[0] ?? null;
 }
 
 /** A film's own entry. Its running time and series aren't in search results, so they take this second lookup. */

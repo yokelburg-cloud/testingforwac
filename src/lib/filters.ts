@@ -120,3 +120,6 @@ export function fits(
 }
 
 export const minutes = (m: number) => (m < 60 ? `${m}m` : m % 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m / 60}h`);
+
+/** A running time to work out an ending from. Past twelve hours, as for a whole series, a time on the clock means nothing. */
+export const inOneSitting = (m?: number | null) => (m && m < 720 ? m : null);

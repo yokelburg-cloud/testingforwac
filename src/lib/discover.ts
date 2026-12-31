@@ -2,9 +2,10 @@ import "server-only";
 
 import { CATALOG } from "@/lib/catalog";
 import { eraDates, fits, inEra, MOOD_GENRES, RUNTIME_MAX } from "@/lib/filters";
+import { resolveFilm, resolveMovie } from "@/lib/match";
 import { dailyRoll, tasteReasons, tasteScore, type Taste } from "@/lib/recommend";
 import { deriveSlug } from "@/lib/slug";
-import { getCultKeywordId, mapLimit, movieById, resolveMovie, tmdbGet, tmdbKey, toMeta, yearOf, type TmdbMovie } from "@/lib/tmdb";
+import { getCultKeywordId, mapLimit, movieById, tmdbGet, tmdbKey, toMeta, yearOf, type TmdbMovie } from "@/lib/tmdb";
 import type { Candidate, FilmRef, TonightFilters } from "@/lib/types";
 
 /**
@@ -74,8 +75,9 @@ export async function discover(
   const loved = async () => {
     const lists = await Promise.all(
       seeds.map(async (seed) => {
-        const found = await resolveMovie(seed.title, seed.year);
-        const data = found && (await tmdbGet<Results>(`/movie/${found.id}/recommendations`));
+        const found = await resolveFilm(seed.title, seed.year).catch(() => null);
+        // Nothing comes of a series. TMDB only has films like a film.
+        const data = found && found.id > 0 ? await tmdbGet<Results>(`/movie/${found.id}/recommendations`) : null;
         return (data?.results ?? []).slice(0, 12).map((m) => toCandidate(m, 3.5, taste, [`Because you loved ${seed.title}.`]));
       })
     );

@@ -22,7 +22,7 @@ const PLANS: { value: Strategy; label: string }[] = [
 
 function Bill({ pairing }: { pairing: Pairing }) {
   useMetaVersion();
-  const times = pairing.films.map((f) => (f.meta ?? metaOf(f.slug))?.runtime ?? metaOf(f.slug)?.runtime ?? null);
+  const times = pairing.films.map((f) => (metaOf(f.slug) ?? f.meta)?.runtime ?? null);
   const total = times.reduce<number>((s, t) => s + (t ?? 0), 0);
   const names = pairing.films.length === 3 ? ["First", "Second", "Third"] : ["First", "Then"];
   return (
