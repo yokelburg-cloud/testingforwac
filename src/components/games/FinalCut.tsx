@@ -28,13 +28,18 @@ export function FinalCut() {
   const [round, setRound] = useState<Candidate[]>([]);
   const [through, setThrough] = useState<Candidate[]>([]);
 
+  // New films can come in behind a finished game, when the app refreshes. The winner stays until someone plays again.
   useEffect(() => {
     const films = deal.films ?? [];
-    setRound(films.slice(0, films.length >= 8 ? 8 : films.length >= 4 ? 4 : 0));
+    setRound((r) => (r.length === 1 ? r : films.slice(0, films.length >= 8 ? 8 : films.length >= 4 ? 4 : 0)));
     setThrough([]);
   }, [deal.films]);
+  const replay = () => {
+    setRound([]);
+    deal.redeal();
+  };
 
-  if (round.length === 1) return <Winner film={round[0]} line="The winner is" again="Play again" onAgain={deal.redeal} />;
+  if (round.length === 1) return <Winner film={round[0]} line="The winner is" again="Play again" onAgain={replay} />;
 
   const match = through.length;
   const pair = round.slice(match * 2, match * 2 + 2);
