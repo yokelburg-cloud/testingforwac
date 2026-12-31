@@ -178,6 +178,17 @@ export function findFilm<T>(index: Map<string, T>, film: FilmRef & { meta?: Entr
   return known && known.id !== film.meta.id ? undefined : index.get(earlier);
 }
 
+/**
+ * Whether two films are one, saved once under each site's year. Letterboxd lists every film
+ * once, so two from the library never are, even if TMDB's id was guessed the same for both.
+ */
+export function sameFilm(index: Map<string, unknown>, a: string, b: string): boolean {
+  if (a === b) return true;
+  if (doubtful.has(a) || doubtful.has(b) || (index.has(a) && index.has(b))) return false;
+  const id = cache.get(a)?.id;
+  return id !== undefined && id === cache.get(b)?.id;
+}
+
 export function clearMeta() {
   cache.clear();
   stamps.clear();

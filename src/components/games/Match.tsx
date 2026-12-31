@@ -1,14 +1,15 @@
 "use client";
 
 import { Check, RotateCcw, Undo2, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useFilmSheet } from "@/components/FilmSheet";
 import { DealProblem, factsOf, GameShell, NotEnough, useDeal, useSource } from "@/components/games/shared";
 import { Poster, PosterCard, PosterGrid } from "@/components/Poster";
 import { AskTwice } from "@/components/ui";
 import { buzz } from "@/lib/haptics";
-import { useMeta } from "@/lib/meta";
+import { useLibrary } from "@/lib/library";
+import { sameFilm, useMeta, useMetaVersion } from "@/lib/meta";
 import type { Candidate } from "@/lib/types";
 
 const KEY = "ln-match-saved";
@@ -92,6 +93,16 @@ export function Match() {
     setHistory([]);
   }, [deal.films]);
 
+  // One kept from New to me can later come up in your own list, dated a year earlier. It's still one film.
+  const { index } = useLibrary();
+  const version = useMetaVersion();
+  const keepers = useMemo(() => {
+    const once: Candidate[] = [];
+    for (const f of saved) if (!once.some((k) => sameFilm(index, k.slug, f.slug))) once.push(f);
+    return once;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [saved, index, version]);
+
   const keep = (next: Candidate[]) => {
     setSaved(next);
     try {
@@ -105,7 +116,7 @@ export function Match() {
     buzz(verdict === "yes" ? [15, 30, 15] : 10);
     setLeaving(verdict);
     timer.current = setTimeout(() => {
-      const kept = verdict === "yes" && !saved.some((s) => s.slug === film.slug);
+      const kept = verdict === "yes" && !saved.some((s) => sameFilm(index, s.slug, film.slug));
       if (kept) keep([film, ...saved]);
       setDeck((d) => (verdict === "maybe" ? [...d.slice(1), film] : d.slice(1)));
       setHistory((h) => [...h, { film, verdict, kept }]);
@@ -185,7 +196,7 @@ export function Match() {
               <p className="text-dust">Films you say yes to turn up here, and stay until you clear them.</p>
             ) : (
               <PosterGrid>
-                {saved.map((f) => (
+                {keepers.map((f) => (
                   <PosterCard key={f.slug} film={f} meta={f.meta} />
                 ))}
               </PosterGrid>

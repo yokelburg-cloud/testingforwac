@@ -12,5 +12,7 @@ export async function POST(request: Request) {
   if (!body.success) return NextResponse.json({ error: "That request didn't make sense." }, { status: 400 });
   const { filters, seeds, affinity, page } = body.data;
   const genres = new Map(Object.entries(affinity).map(([g, d]) => [Number(g), d]));
-  return NextResponse.json({ films: await discover(filters, seeds, { average: null, genres, decades: new Map() }, page) });
+  const films = await discover(filters, seeds, { average: null, genres, decades: new Map() }, page);
+  if (!films) return NextResponse.json({ error: "TMDB didn't answer. Try again in a minute." }, { status: 502 });
+  return NextResponse.json({ films });
 }

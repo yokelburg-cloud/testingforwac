@@ -11,6 +11,13 @@ export interface Feature extends FilmRef {
   startedAt: number;
 }
 
+/** Film nights run past midnight, so a day here ends at 6 in the morning, like the ticket. */
+export const filmDay = () => {
+  const d = new Date();
+  d.setHours(d.getHours() - 6);
+  return d;
+};
+
 const KEY = "ln-tonight";
 const listeners = new Set<() => void>();
 let current: Feature | null | undefined;

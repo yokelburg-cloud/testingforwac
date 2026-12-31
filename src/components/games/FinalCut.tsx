@@ -29,9 +29,8 @@ export function FinalCut() {
   const [through, setThrough] = useState<Candidate[]>([]);
 
   useEffect(() => {
-    if (!deal.films) return;
-    const size = deal.films.length >= 8 ? 8 : deal.films.length >= 4 ? 4 : 0;
-    setRound(deal.films.slice(0, size));
+    const films = deal.films ?? [];
+    setRound(films.slice(0, films.length >= 8 ? 8 : films.length >= 4 ? 4 : 0));
     setThrough([]);
   }, [deal.films]);
 
@@ -53,7 +52,7 @@ export function FinalCut() {
       <DealProblem deal={deal} />
       {deal.films && deal.films.length < 4 && <NotEnough source={source} onSource={setSource} />}
       {!deal.films && !deal.error && <div className="skeleton mx-auto h-96 max-w-3xl rounded-lg" aria-hidden />}
-      {pair.length === 2 && (
+      {deal.films && pair.length === 2 && (
         <div className="mx-auto max-w-3xl [container-type:inline-size]">
           <div className="mb-5 flex items-baseline justify-between gap-4" aria-live="polite">
             <h2 className="text-3xl">{ROUND[round.length]}</h2>

@@ -21,12 +21,17 @@ export function Wheel() {
   const films = deal.films ?? [];
   // The page opens on the posters you can see. The rest follow once it has settled, so the reel never spins blank.
   const [warm, setWarm] = useState(false);
+  const halt = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     setWinner(null);
     setSpinning(false);
     const t = setTimeout(() => setWarm(true), 1500);
-    return () => clearTimeout(t);
+    return () => {
+      clearTimeout(t);
+      // A spin that's still going has nothing to announce once these films are gone.
+      halt.current?.();
+    };
   }, [deal.films]);
 
   const spin = () => {
@@ -46,10 +51,15 @@ export function Wheel() {
       easing: "cubic-bezier(0.12, 0.72, 0.14, 1)",
       fill: "forwards",
     });
+    let pause: ReturnType<typeof setTimeout> | undefined;
+    halt.current = () => {
+      run.cancel();
+      clearTimeout(pause);
+    };
     run.finished
       .then(() => {
         buzz([20, 40, 30]);
-        setTimeout(() => setWinner(films[index % films.length]), calm ? 0 : 450);
+        pause = setTimeout(() => setWinner(films[index % films.length]), calm ? 0 : 450);
       })
       .catch(() => {});
   };

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { GameShell } from "@/components/games/shared";
 import { PosterCard, PosterGrid, PosterSkeletons } from "@/components/Poster";
+import { ErrorNote } from "@/components/ui";
 import { useDiscover, useRanked } from "@/lib/engine";
 import { DEFAULT_FILTERS, minutes } from "@/lib/filters";
 import { buzz } from "@/lib/haptics";
@@ -113,12 +114,16 @@ export function Slots() {
           ) : (
             <p className="text-lg">Nothing on your watchlist matches that. {fresh.length > 0 && "These do, though."}</p>
           )}
-          {(found.state === "loading" || fresh.length > 0) && (
+          {(found.state !== "ready" || fresh.length > 0) && (
             <section>
               <h2 className="h2 mb-5">Not on your list yet</h2>
-              <PosterGrid>
-                {found.state === "loading" ? <PosterSkeletons /> : fresh.map((f) => <PosterCard key={f.slug} film={f} meta={f.meta} />)}
-              </PosterGrid>
+              {found.state === "error" ? (
+                <ErrorNote onRetry={found.retry}>{found.error}</ErrorNote>
+              ) : (
+                <PosterGrid>
+                  {found.state === "loading" ? <PosterSkeletons /> : fresh.map((f) => <PosterCard key={f.slug} film={f} meta={f.meta} />)}
+                </PosterGrid>
+              )}
             </section>
           )}
           {mine.length === 0 && found.state === "ready" && fresh.length === 0 && <p className="text-dust">The house wins that one. Pull again.</p>}

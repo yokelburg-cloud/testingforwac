@@ -39,12 +39,13 @@ export function toCandidate(m: TmdbMovie, base: number, taste: Taste, lead: stri
 
 type Results = { results?: TmdbMovie[] };
 
+/** Null if there's nothing to show because TMDB didn't answer. An empty list means nothing fits. */
 export async function discover(
   filters: TonightFilters,
   seeds: (FilmRef & { rating: number })[],
   taste: Taste,
   page: number
-): Promise<Candidate[]> {
+): Promise<Candidate[] | null> {
   if (!tmdbKey()) return [];
 
   const shared: Record<string, string> = {
@@ -67,10 +68,12 @@ export async function discover(
   const yearAgo = new Date(Date.now() - 365 * 86_400_000).toISOString().slice(0, 10);
   const settled: Record<string, string> = dates && dates[1] < yearAgo ? {} : { "primary_release_date.lte": yearAgo };
 
-  const lane = async (params: Record<string, string>, base: number, why: (score: string) => string) =>
-    ((await tmdbGet<Results>("/discover/movie", { ...shared, ...params }))?.results ?? []).map((m) =>
-      toCandidate(m, base, taste, [why((m.vote_average ?? 0).toFixed(1))])
-    );
+  let unanswered = false;
+  const lane = async (params: Record<string, string>, base: number, why: (score: string) => string) => {
+    const data = await tmdbGet<Results>("/discover/movie", { ...shared, ...params });
+    if (!data) unanswered = true;
+    return (data?.results ?? []).map((m) => toCandidate(m, base, taste, [why((m.vote_average ?? 0).toFixed(1))]));
+  };
 
   const loved = async () => {
     const lists = await Promise.all(
@@ -119,5 +122,6 @@ export async function discover(
     c.meta!.runtime = film?.runtime || null;
     if (film?.belongs_to_collection) c.series = { id: film.belongs_to_collection.id, released: film.release_date || "9999" };
   });
-  return top.filter((c) => !max || !c.meta!.runtime || c.meta!.runtime <= max);
+  const films = top.filter((c) => !max || !c.meta!.runtime || c.meta!.runtime <= max);
+  return films.length === 0 && unanswered ? null : films;
 }

@@ -7,11 +7,13 @@ import { useEffect, useMemo, useState } from "react";
 import { useFilmSheet } from "@/components/FilmSheet";
 import { factsOf, GameShell } from "@/components/games/shared";
 import { Poster } from "@/components/Poster";
+import { ErrorNote } from "@/components/ui";
 import { useDiscover, useRanked } from "@/lib/engine";
 import { DEFAULT_FILTERS } from "@/lib/filters";
 import { buzz } from "@/lib/haptics";
 import { useLibrary } from "@/lib/library";
 import { useMeta } from "@/lib/meta";
+import { filmDay } from "@/lib/tonight";
 import type { Candidate, Era, TonightFilters } from "@/lib/types";
 
 const KEY = "ln-gauntlet";
@@ -48,13 +50,6 @@ function TodaysFilm({ film }: { film: Candidate }) {
     </button>
   );
 }
-
-/** Film nights run past midnight, so a day here ends at 6 in the morning, like the ticket. */
-const filmDay = () => {
-  const d = new Date();
-  d.setHours(d.getHours() - 6);
-  return d;
-};
 
 /** A themed film for every day of the week, and a streak to keep up. */
 export function Gauntlet() {
@@ -116,6 +111,8 @@ export function Gauntlet() {
               <TodaysFilm film={pick} />
             ) : found.state === "loading" ? (
               <div className="skeleton h-36 w-24 rounded-md sm:h-48 sm:w-32" aria-hidden />
+            ) : found.state === "error" ? (
+              <ErrorNote onRetry={found.retry}>{found.error}</ErrorNote>
             ) : (
               <p>Nothing to suggest for today&apos;s theme. Pick your own and it still counts.</p>
             )}
